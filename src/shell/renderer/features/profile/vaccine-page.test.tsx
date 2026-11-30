@@ -58,7 +58,7 @@ async function submitRecord(entry: 'catalog' | 'capture') {
   renderPage(entry === 'catalog' ? rule.ruleId : undefined);
   if (entry === 'capture') {
     fireEvent.click(screen.getByRole('button', { name: i18nText('Vaccine.page.addRecord') }));
-    fireEvent.pointerDown(screen.getByRole('combobox'), { button: 0, ctrlKey: false, pointerType: 'mouse' });
+    fireEvent.pointerDown(screen.getByRole('combobox', { name: i18nText('Vaccine.capture.field.name') }), { button: 0, ctrlKey: false, pointerType: 'mouse' });
     fireEvent.keyDown(await screen.findByRole('option', { name: rule.title }), { key: 'Enter' });
   }
   const saveLabel = i18nText(entry === 'catalog' ? 'Vaccine.recordModal.save' : 'Vaccine.capture.save');

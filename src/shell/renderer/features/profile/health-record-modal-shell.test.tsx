@@ -78,7 +78,7 @@ describe('HealthRecordModalShell', () => {
       </HealthRecordModalShell>,
     );
 
-    fireEvent.click(screen.getByRole('textbox'));
+    fireEvent.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
       const panel = document.body.querySelector('.nimi-date-picker-panel');

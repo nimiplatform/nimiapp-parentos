@@ -35,8 +35,8 @@ ParentOS is available in both **Desktop (Windows x64 / macOS arm64)** and **Host
 ## Connecting via Hosted Web
 
 1. Keep Nimi Home and your primary PC Runtime running online with your Nimi account bound and remote access enabled.
-2. Open ParentOS from the [Nimi App Storefront](https://nimi.ai/apps/parentos) or [parentos.nimi.xyz](https://parentos.nimi.xyz/), sign in with your Nimi account, and connect to your primary PC Runtime.
-3. On first use from that Web origin, review and approve the application and origin in Nimi Home on your primary PC (**Settings → Account Security → Remote access**).
+2. Open the web edition, sign in with your Nimi account and connect to your primary PC. [ParentOS web edition](https://parentos.nimi.xyz/)
+3. For a first connection, open **Connections & access** in Nimi Home on that PC. Check the ParentOS website address and requested capabilities, then allow access.
 4. After closing or refreshing your browser, reconnect with the same account and primary PC to read back your saved family records.
 
 ---

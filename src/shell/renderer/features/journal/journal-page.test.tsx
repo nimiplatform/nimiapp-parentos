@@ -505,7 +505,7 @@ describe('JournalPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((getComposerTextarea() as HTMLTextAreaElement).value).toBe('尚未保存的新随记。');
     expect(screen.getByTestId('navigation-probe').textContent).toContain('/journal');
-    fireEvent.click(screen.getByRole('button', { name: 'Leave journal' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave journal' }));
     await screen.findByRole('dialog', { name: '保存这次编辑？' });
     fireEvent.click(screen.getByRole('button', { name: '放弃修改' }));
     await waitFor(() => expect(screen.getByTestId('navigation-probe').textContent).toContain('/timeline'));
@@ -539,7 +539,7 @@ describe('JournalPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(useAppStore.getState().activeChildId).toBe('child-1');
     insertJournalEntryWithTagsMock.mockRejectedValueOnce(new Error('SQLite write failed'));
-    fireEvent.click(screen.getByRole('button', { name: 'Switch child' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch child' }));
     await screen.findByRole('dialog', { name: '保存这次编辑？' });
     fireEvent.click(screen.getByRole('button', { name: '保存并离开' }));
     await screen.findByText('未能保存这条随记，请保留当前内容并重试。');

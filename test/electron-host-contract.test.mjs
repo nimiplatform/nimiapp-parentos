@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { parse } from 'yaml';
 
 const root = process.cwd();
 
@@ -80,7 +81,10 @@ test('ParentOS manifest declares the standalone App Access contract', async () =
   assert.doesNotMatch(manifest, /ai_config_ui|allowed_routes/u);
   assert.match(manifest, /local_development:\s+electron:/u);
   assert.match(manifest, /renderer_origin:\s+http:\/\/127\.0\.0\.1:1426/u);
-  assert.doesNotMatch(manifest, /permissions|execution_profile_ref|schema_version|declared_nimi_api_scopes|app-local-drafts/u);
+  assert.doesNotMatch(manifest, /permissions|execution_profile_ref|declared_nimi_api_scopes|app-local-drafts/u);
+  const document = parse(manifest);
+  assert.equal(Object.hasOwn(document, 'schema_version'), false);
+  assert.equal(document.metadata.storefront.schema_version, 2);
 });
 
 test('ParentOS package scripts use the canonical Electron local-development entries', async () => {

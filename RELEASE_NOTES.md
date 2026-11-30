@@ -1,3 +1,8 @@
+## 0.1.12
+
+- Home’s app library now introduces the family journal with original cover art and bilingual examples.
+- The desktop and web builds use the published SDK 0.24.0-rc.13, Kit 0.24.0-rc.21 and App Tools 0.16.0-rc.19.
+
 ## 0.1.11 · Bilingual Storefront, pure-main bundle & Deflate `.nimiapp` release
 
 - Upgraded to public npm `@nimiplatform/app-tools@0.16.0-rc.14`, `@nimiplatform/sdk@0.24.0-rc.11`, and `@nimiplatform/kit@0.24.0-rc.18` with frozen registry lockfile and updated native release workflow.

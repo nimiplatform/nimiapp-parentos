@@ -36,7 +36,7 @@ ParentOS 同时提供 **桌面端（Windows x64 / macOS arm64）** 与 **网页�
 
 1. 保持主电脑上的 Nimi Home 与主 PC Runtime 在线，并完成账号绑定及远程接入设置。
 2. 从 [Nimi 应用页](https://nimi.ai/apps/parentos) 或 [ParentOS 网页端](https://parentos.nimi.xyz/) 打开入口，使用 Nimi 账号登录并连接主 Runtime。
-3. 首次使用该网页来源时，请在主电脑的 Nimi Home（**Settings → Account Security → Remote access**）核对应用与来源并确认允许。
+3. 首次连接时，在主电脑的 Nimi Home 打开「连接与接入」，核对 ParentOS 的网址和申请的能力，再点击「允许接入」。
 4. 退出或刷新浏览器后，使用同一账号重新连接同一主 PC，即可读回已保存的家庭与儿童记录。
 
 ---

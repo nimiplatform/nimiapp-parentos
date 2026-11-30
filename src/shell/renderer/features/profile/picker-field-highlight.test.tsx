@@ -42,7 +42,7 @@ describe('date/time picker field highlight', () => {
     });
     const openSelector = kitDatePickerOpenSelector();
     render(<DatePicker value="2026-09-28" onChange={vi.fn()} />);
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     expect(input.matches(openSelector)).toBe(false);
 
     // Opening from the calendar icon never focuses the input, so the kit's

@@ -7,7 +7,6 @@ export {
   focusMainWindow,
   hasElectronRuntime,
   hasNimiShellRuntime,
-  hasTauriRuntime,
 } from '@nimiplatform/kit/shell/renderer/bridge';
 export type {
   NimiLocalAppStandardShellSurface,

@@ -106,6 +106,7 @@ export function VaccineCaptureContent({ child, onSaved, onClose }: VaccineCaptur
             <div className="space-y-3">
               <FormField label={i18nText('Vaccine.capture.field.name')} required>
                 <AppSelect
+                  aria-label={i18nText('Vaccine.capture.field.name')}
                   value={selectedRuleId}
                   onChange={setSelectedRuleId}
                   options={VACCINE_RULES.map((rule) => ({ value: rule.ruleId, label: rule.title }))}

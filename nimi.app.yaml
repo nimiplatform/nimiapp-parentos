@@ -1,7 +1,7 @@
 app_id: nimi.parentos
 public_slug: parentos
 display_name: ParentOS
-version: 0.1.11
+version: 0.1.12
 profile: standalone
 manifest_role: submitted-input
 app_access:
@@ -24,90 +24,86 @@ metadata:
   homepage_url: https://github.com/nimiplatform/nimiapp-parentos
   support_url: https://github.com/nimiplatform/nimiapp-parentos/issues
   storefront:
-    category: lifestyle
+    schema_version: 2
     default_locale: zh
+    primary_genre: lifestyle
+    secondary_genres: []
+    tag_ids: [family, notes, local-first]
+    brand:
+      accent_color: '#466884'
+      surface_tone: light
     locales:
       zh:
-        tags:
-          - 成长档案
-          - 生长曲线
-          - 阶段提醒
-          - 观察随记
-          - 本地隐私
+        display_name: ParentOS 成长底稿
+        tagline: 记下今天的小事，回看孩子怎样长大。
+        summary: 把日常观察、阶段提醒和一次次测量整理到孩子自己的档案里。桌面端保存在本机；网页端需要连接在线的主电脑。
         highlights:
-          - title: 按月龄主动呈现阶段提醒
-            description: 结合规则引擎梳理疫苗、体检、里程碑、视力与口腔等阶段关注重点，并按所选养育模式调节呈现深度。
-          - title: 多孩成长档案与参考曲线
-            description: 集中管理身高体重生长参考曲线、视力、睡眠、户外目标、口腔与里程碑记录，清晰回看各阶段变化趋势。
-          - title: 日常观察随记与成长报告
-            description: 用文字、照片和录音转写留存日常闪光点，按周期整理结构化成长报告，建立属于家庭的长期成长底稿。
-          - title: 本机数据主权与可控 AI 路由
-            description: 成长记录保存在你的电脑本地且不做云同步；非诊断式成长顾问与语音转写按你在 AI 设置中选择的本地或云端模型运行。
+          - id: keep-a-moment
+            title: 留住第一次
+            description: 写下当时看到的动作和说过的话，为想再看到的随记加上标题、放进珍藏。
+            showcase_id: paper-boat
+          - id: follow-growth
+            title: 比一比上次的铅笔印
+            description: 按日期记录身高与体重，在曲线和历史记录中一起回看。
+            showcase_id: two-marks
+          - id: next-up
+            title: 每个孩子有自己的时间线
+            description: 切换孩子档案，查看这个阶段的提醒、近期记录和接下来的待办。
       en:
         display_name: ParentOS
-        summary: Keep your child's growth journal and family observations, organized into health records, reference curves, and stage reminders.
-        introduction: NIMI_APP.en.md
-        tags:
-          - Child Growth
-          - Growth Curves
-          - Family Journal
-          - Stage Reminders
-          - Local-First
+        tagline: Keep the little things that show how a child grows.
+        summary: Bring everyday observations, stage reminders and measurements into each child’s own record. Desktop stores its records locally. The web edition connects to your online primary PC.
+        introduction_file: NIMI_APP.en.md
         highlights:
-          - title: Age-Based Stage Reminders
-            description: Follow rule-driven cues for checkups, vaccines, milestones, vision, and dental care, paced by your chosen nurture mode.
-          - title: Unified Health & Growth Records
-            description: Track height, weight, WHO and China reference curves, vision, sleep, outdoor goals, dental, and milestones across multiple children.
-          - title: Observation Journal & Growth Reports
-            description: Capture everyday notes, photos, voice transcriptions, and periodic structured growth reports you can revisit anytime.
-          - title: Local-First Data & Chosen AI Route
-            description: Records stay on your PC without cloud sync. Run the non-diagnostic parenting advisor and transcription on Local or Cloud models.
+          - id: keep-a-moment
+            title: Remember a first
+            description: Write what happened in your own words. Give a journal entry a title and save it as a keepsake.
+            showcase_id: paper-boat
+          - id: follow-growth
+            title: Compare two pencil marks
+            description: Record height and weight by date, then revisit both the chart and the original entries.
+            showcase_id: two-marks
+          - id: next-up
+            title: A timeline for each child
+            description: Switch profiles to see observations, reminders and upcoming tasks for that child.
     media:
-      cover:
-        path: assets/storefront/cover-zh.webp
-        locales:
-          en: assets/storefront/cover-en.webp
-      gallery:
-        - id: profile-console
-          kind: image
-          path: assets/storefront/profile-console-zh.webp
-          locales:
-            en: assets/storefront/profile-console-en.webp
+      capsule_wide:
+        default: assets/storefront/capsule-wide.webp
+        alt: { zh: 大手和小手把蓝纸船放进成长手账, en: Two hands place a small blue paper boat in an open family journal }
+      capsule_portrait:
+        default: assets/storefront/capsule-portrait.webp
+        alt: { zh: 亚麻封面手账上金色银杏叶托着一只蓝纸船, en: A gold ginkgo leaf holds a blue paper boat on a linen journal }
+      hero_banner:
+        default: assets/storefront/hero-banner.webp
+        focal_point: { x: 0.80, y: 0.57 }
+        alt: { zh: 午后光线落在亲子手账、压花和纸船上, en: Afternoon light falls across pressed flowers and a folded boat in a family album }
+      logo_mark:
+        default: assets/storefront/wordmark-zh.png
+        locales: { en: assets/storefront/wordmark-en.png }
+        alt: { zh: ParentOS 标志与成长底稿字标, en: ParentOS symbol and wordmark }
+      showcase:
+        - id: paper-boat
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          title: { zh: 第一只蓝纸船, en: The first paper boat }
           caption:
-            zh: 成长档案：集中整理多孩的生长、视力、睡眠、户外、口腔与里程碑等分领域记录
-            en: "Child profile console: organize growth, vision, sleep, outdoor, dental, and milestone records in one place"
-        - id: growth-summary
-          kind: image
-          path: assets/storefront/growth-summary-zh.webp
-          locales:
-            en: assets/storefront/growth-summary-en.webp
+            zh: 在虚构孩子档案中，把小舟折船时换了个角度的小动作写成随记，用「第一只蓝纸船」为题加入珍藏。画面摘录的是实际保存的文字。
+            en: In a fictional profile, a parent records how the child turned the paper and tried again. The saved entry, shown here, became a keepsake called “The first paper boat.”
+          alt: { zh: 蓝纸船和从桌面版成长随记截取的虚构示例文字, en: A blue paper boat beside a fictional observation saved in the desktop journal }
+          default: assets/storefront/showcase/paper-boat-zh.webp
+          locales: { en: assets/storefront/showcase/paper-boat-en.webp }
+        - id: two-marks
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          title: { zh: 两道铅笔印, en: Two pencil marks }
           caption:
-            zh: 生长概览：清晰展示最新体格测量、百分位参考区间、年度增量与下次复测计划
-            en: "Growth overview: review latest height and weight measurements, reference percentile position, yearly gains, and upcoming rechecks"
-        - id: growth-curve
-          kind: image
-          path: assets/storefront/growth-curve-zh.webp
-          locales:
-            en: assets/storefront/growth-curve-en.webp
-          caption:
-            zh: 生长参考曲线：切换中国标准与 WHO 参考曲线，对照多次测量回看长期变化趋势
-            en: "Growth reference curves: switch between China and WHO reference standards to review multi-point trends over time"
-        - id: journal
-          kind: image
-          path: assets/storefront/journal-zh.webp
-          locales:
-            en: assets/storefront/journal-en.webp
-          caption:
-            zh: 成长随记：随时记录文字、照片与语音观察，标记珍藏瞬间与成长标签
-            en: "Growth journal: capture everyday notes, photos, voice transcriptions, and keepsake moments along a timeline"
-        - id: advisor
-          kind: image
-          path: assets/storefront/advisor-zh.webp
-          locales:
-            en: assets/storefront/advisor-en.webp
-          caption:
-            zh: 成长顾问：结合本地成长记录提供温和、非诊断式的日常养育参考与沟通思路
-            en: "Growth advisor: ask grounded parenting questions with gentle, non-diagnostic guidance based on local records"
+            zh: 在同一虚构档案中，分别记下 9 月的 105 cm 和 11 月的 106.1 cm。图中是这两次示例测量在桌面版生成的曲线。
+            en: Two fictional measurements, 105 cm in September and 106.1 cm in November, appear together in the chart from the desktop app.
+          alt: { zh: 门框上的两道铅笔印与实际生成的虚构身高记录曲线, en: Two pencil marks on a doorframe accompany the height chart from the fictional profile }
+          default: assets/storefront/showcase/two-marks-zh.webp
+          locales: { en: assets/storefront/showcase/two-marks-en.webp }
 capability_contract_refs:
   - text.generate
   - audio.transcribe

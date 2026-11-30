@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VaccineCaptureModal } from './vaccine-capture-form.js';
+import { i18nText } from '../../i18n/index.js';
 
 Object.defineProperty(Element.prototype, 'scrollIntoView', {
   configurable: true,
@@ -35,7 +36,7 @@ describe('VaccineCaptureModal', () => {
       />,
     );
 
-    fireEvent.pointerDown(screen.getByRole('combobox'), {
+    fireEvent.pointerDown(screen.getByRole('combobox', { name: i18nText('Vaccine.capture.field.name') }), {
       button: 0,
       ctrlKey: false,
       pointerType: 'mouse',
