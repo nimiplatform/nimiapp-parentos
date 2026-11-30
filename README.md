@@ -1,6 +1,8 @@
-Current development dependencies are SDK 0.22.2, Kit/native 0.22.1, App Tools 0.14.0 and Nimi Coding 0.7.0. The checked-in pnpm lock resolves these packages from the public registry. Run `pnpm install --frozen-lockfile`, `pnpm exec nimi-app check`, then `pnpm dev` with a matching source-built Nimi Runtime and Home. App versions and published App releases are unchanged. Earlier versioned notes retain their original acceptance scope. Home uses the App-owned root `NIMI_APP.md`; this README remains developer documentation.
+ParentOS uses SDK `0.24.0-rc.13`, Kit and its native packages `0.24.0-rc.22`, App Tools `0.16.0-rc.20`, and Nimi Coding `0.7.1`. The checked-in pnpm lockfile records the public packages used by this checkout. Home shows the user guide in `NIMI_APP.md`.
 
-Upgrade verification: public-registry installation, frozen-lockfile installation, App Tools checks and the applicable type/Host build checks passed. Desktop-supervised macOS development opened the existing child profile and settings. New model-output journeys and packaged installation were not rerun; earlier evidence below retains its stated versions and scope.
+On Windows x64, the Home library launched the existing ParentOS development registration. A journal entry saved in the App reappeared after stopping and restarting it. The title bar spanned the window, and About and Keyboard shortcuts both opened with a visible header close button. Closing Keyboard shortcuts restored focus to Help. The focus check used DevTools foreground emulation while Chrome covered the App window.
+
+The earlier Kit 0.22.1 verification covered public-registry and frozen-lockfile installs, App Tools checks, type and Host builds, and opening the existing child profile and settings in Home-supervised macOS development.
 
 [App introduction and usage](NIMI_APP.md)
 
@@ -46,7 +48,7 @@ ParentOS helps parents record their child's growth measurements, milestone obser
 
 ### Running in Development
 
-> The current source uses the published SDK 0.21.0, Kit/native 0.21.0, App Tools 0.13.0, and Nimi Coding 0.6.5. Dependencies resolve directly from public registries without local archive overrides. Run `pnpm install --frozen-lockfile` to install the locked versions. Earlier release checks below apply only to their recorded dependency combinations.
+Start a compatible Nimi Runtime and Home before launching the Electron App. To continue with an existing development profile, run `pnpm dev -- --list-registrations` and then `pnpm dev -- --resume <selector>` with the selector Home returned.
 
 ```bash
 # Install dependencies
@@ -80,7 +82,7 @@ ParentOS uses its own local data directory. Before uninstalling or changing devi
 
 ---
 
-## Release & Verification Status
+## Earlier release verification
 
 - **Verified Publisher Release**: [v0.1.9](https://github.com/nimiplatform/nimiapp-parentos/releases/tag/v0.1.9)
 - **Registry Admission**: [#83](https://github.com/nimiplatform/nimi-app-registry/pull/83) (macOS arm64 and Windows x64)
