@@ -2,6 +2,7 @@
 
 - Home’s app library now introduces the family journal with original cover art and bilingual examples.
 - The desktop and web builds use SDK 0.24.0-rc.13, Kit 0.24.0-rc.22 and App Tools 0.16.0-rc.20. The App menu's About and Keyboard shortcuts dialogs now have a close button in the header.
+- Installed Home can build the Electron development host when the system pnpm version differs from the version pinned by ParentOS.
 
 ## 0.1.11 · Bilingual Storefront, pure-main bundle & Deflate `.nimiapp` release
 

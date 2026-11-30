@@ -22,7 +22,7 @@
     "build:web": "pnpm run typecheck:renderer && vite build --config vite.web.config.ts",
     "build:web:release": "pnpm run typecheck:renderer && vite build --config vite.web.config.ts --mode web-release",
     "build:electron:host": "cargo build --manifest-path src-tauri/Cargo.toml --bin parentos_host",
-    "build:electron": "pnpm run build:electron:host && tsc -p tsconfig.electron.json && node scripts/bundle-electron-main.mjs && node scripts/bundle-electron-preload.mjs",
+    "build:electron": "corepack pnpm run build:electron:host && tsc -p tsconfig.electron.json && node scripts/bundle-electron-main.mjs && node scripts/bundle-electron-preload.mjs",
     "build:electron:package": "node scripts/clean-electron-production.mjs && pnpm run typecheck && pnpm run build:renderer && cargo build --release --manifest-path src-tauri/Cargo.toml --bin parentos_host && tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs && node scripts/package-electron.mjs",
     "check:build-warnings": "node scripts/check-build-warnings.mjs",
     "typecheck:renderer": "tsc --noEmit",
