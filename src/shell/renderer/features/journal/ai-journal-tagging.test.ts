@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { parseJournalTagSuggestion } from './ai-journal-tagging.js';
+import { describe, expect, it, vi } from 'vitest';
+import { JournalTaggingError, parseJournalTagSuggestion, suggestJournalTags } from './ai-journal-tagging.js';
+import { runParentosTextGenerate } from '../settings/parentos-ai-runtime.js';
 import type { ObservationDimension } from '../../knowledge-base/index.js';
+vi.mock('../settings/parentos-ai-runtime.js', () => ({ runParentosTextGenerate: vi.fn() }));
 
 const candidateDimensions: ObservationDimension[] = [
   {
@@ -38,24 +40,42 @@ describe('parseJournalTagSuggestion', () => {
     });
   });
 
-  it('returns empty for unknown dimension ids', () => {
-    expect(parseJournalTagSuggestion(JSON.stringify({
+  it('rejects unknown dimension ids instead of reporting no match', () => {
+    expect(() => parseJournalTagSuggestion(JSON.stringify({
       dimensionId: 'PO-OBS-UNKNOWN',
       tags: [],
-    }), candidateDimensions)).toEqual({ dimensionId: null, tags: [] });
+    }), candidateDimensions)).toThrow(JournalTaggingError);
   });
 
   it('fails closed when any tag is outside the allowed quick-tag vocabulary', () => {
-    expect(parseJournalTagSuggestion(JSON.stringify({
+    expect(() => parseJournalTagSuggestion(JSON.stringify({
       dimensionId: 'PO-OBS-SOCL-001',
       tags: ['Invented tag', 'Shared toys'],
-    }), candidateDimensions)).toEqual({ dimensionId: null, tags: [] });
+    }), candidateDimensions)).toThrow(JournalTaggingError);
   });
 
-  it('returns empty when tags are returned without a dimension', () => {
-    expect(parseJournalTagSuggestion(JSON.stringify({
+  it('rejects tags without a dimension', () => {
+    expect(() => parseJournalTagSuggestion(JSON.stringify({
       dimensionId: null,
       tags: ['Shared toys'],
-    }), candidateDimensions)).toEqual({ dimensionId: null, tags: [] });
+    }), candidateDimensions)).toThrow(JournalTaggingError);
+  });
+
+  it.each(['null', '[]', '{}', '{"tags":[]}', '{"dimensionId":null}', '{"dimensionId":5,"tags":[]}', '{"dimensionId":null,"tags":[5]}', '{"dimensionId":null,"tags":[],"advice":"x"}', 'not JSON', '```json\n{"dimensionId":null,"tags":[]}\n```'])('rejects malformed output %s', (raw) => {
+    expect(() => parseJournalTagSuggestion(raw, candidateDimensions)).toThrow(JournalTaggingError);
+  });
+
+  it.each([null, 'PO-OBS-SOCL-001'])('accepts a valid empty result for %s', (dimensionId) => {
+    expect(parseJournalTagSuggestion(JSON.stringify({ dimensionId, tags: [] }), candidateDimensions)).toEqual({ dimensionId, tags: [] });
+  });
+
+  it.each(['length', 'content-filter'] as const)('rejects %s output even if its JSON happens to be valid', async (finishReason) => {
+    vi.mocked(runParentosTextGenerate).mockResolvedValueOnce({ ok: true, finishReason, traceId: 'trace', text: '{"dimensionId":null,"tags":[]}' });
+    await expect(suggestJournalTags({ draftText: 'A journal observation', candidateDimensions })).rejects.toMatchObject({ reason: 'incomplete-output' });
+  });
+
+  it('explains an actual input limit failure without presenting it as no match', async () => {
+    vi.mocked(runParentosTextGenerate).mockResolvedValueOnce({ ok: false, error: { reasonCode: 'parentos-ai-input-over-budget', message: 'unary bound' } });
+    await expect(suggestJournalTags({ draftText: 'A long journal entry', candidateDimensions })).rejects.toThrow('文字过长');
   });
 });

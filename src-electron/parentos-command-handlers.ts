@@ -6,6 +6,7 @@ import type { ParentOSHostClient } from './parentos-host-client.js';
 
 const PARENTOS_SIDECAR_COMMANDS = [
   'save_journal_voice_audio',
+  'read_journal_voice_audio',
   'delete_journal_voice_audio',
   'save_journal_photo',
   'save_child_avatar',

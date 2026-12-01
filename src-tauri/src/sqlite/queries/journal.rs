@@ -231,6 +231,7 @@ pub fn insert_journal_entry_with_tags(
     clippy::too_many_arguments,
     reason = "IPC arguments mirror the named renderer payload"
 )]
+// @nimi-authority: rule.parentos.jour.r010
 pub fn update_journal_entry_with_tags(
     entry_id: String,
     child_id: String,
@@ -269,7 +270,7 @@ pub fn update_journal_entry_with_tags(
         .map_err(|e| format!("update_journal_entry_with_tags tx: {e}"))?;
 
     let updated = tx.execute(
-        "UPDATE journal_entries SET childId = ?2, contentType = ?3, textContent = ?4, voicePath = ?5, photoPaths = ?6, recordedAt = ?7, ageMonths = ?8, observationMode = ?9, dimensionId = ?10, selectedTags = ?11, guidedAnswers = ?12, observationDuration = ?13, keepsake = ?14, keepsakeTitle = ?15, keepsakeReason = ?16, recorderId = ?17, updatedAt = ?18 WHERE entryId = ?1",
+        "UPDATE journal_entries SET contentType = ?3, textContent = ?4, voicePath = ?5, photoPaths = ?6, recordedAt = ?7, ageMonths = ?8, observationMode = ?9, dimensionId = ?10, selectedTags = ?11, guidedAnswers = ?12, observationDuration = ?13, keepsake = ?14, keepsakeTitle = ?15, keepsakeReason = ?16, recorderId = ?17, updatedAt = ?18 WHERE entryId = ?1 AND childId = ?2",
         params![entry_id, child_id, content_type, text_content, voice_path, photo_paths, recorded_at, age_months, observation_mode, dimension_id, selected_tags, guided_answers, observation_duration, keepsake, keepsake_title, keepsake_reason, recorder_id, now],
     ).map_err(|e| format!("update_journal_entry_with_tags entry: {e}"))?;
     if updated == 0 {
@@ -279,14 +280,18 @@ pub fn update_journal_entry_with_tags(
     }
 
     tx.execute(
-        "DELETE FROM journal_tags WHERE entryId = ?1",
-        params![entry_id],
+        "DELETE FROM journal_tags WHERE entryId = ?1 AND domain = 'observation' AND tag NOT IN (SELECT value FROM json_each(?2))",
+        params![entry_id, selected_tags.as_deref().unwrap_or("[]")],
     )
     .map_err(|e| format!("update_journal_entry_with_tags delete tags: {e}"))?;
 
     for tag in ai_tags {
+        // Retained tags keep their original provenance; a new confirmed suggestion is inserted once.
         tx.execute(
-            "INSERT INTO journal_tags (tagId, entryId, domain, tag, source, confidence, createdAt) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            "INSERT INTO journal_tags (tagId, entryId, domain, tag, source, confidence, createdAt)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE NOT EXISTS (
+                 SELECT 1 FROM journal_tags WHERE entryId = ?2 AND domain = ?3 AND tag = ?4 AND source = ?5
+             )",
             params![tag.tag_id, entry_id, tag.domain, tag.tag, tag.source, tag.confidence, now],
         ).map_err(|e| format!("update_journal_entry_with_tags tag: {e}"))?;
     }

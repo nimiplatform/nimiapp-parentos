@@ -8,6 +8,14 @@ forbidden_fields: [done, covered, coverage_status, audit_date, evidence_report, 
 version: 1
 app: parentos
 components: &parentos_nimi_kit_composition_entries
+  - id: parentos.app_shell.app_date_time_field
+    app: parentos
+    module: src/shell/renderer/app-shell/app-date-time-field.tsx
+    component: AppDateTimeField
+    classification: app_owned_composition
+    shared_families: [ field ]
+    shared_targets: [ DatePicker, SelectField ]
+    source_rule: P-DESIGN-019
   - id: parentos.profile.group_card
     app: parentos
     module: src/shell/renderer/features/profile/profile-page-group-card.tsx

@@ -232,7 +232,6 @@ export function collectAllHydratableAssetPaths(state: ParentOSWebState): string[
   };
   for (const child of state.children) add(child.avatarPath);
   for (const entry of state.journalEntries) {
-    add(entry.voicePath);
     addJsonList(entry.photoPaths);
   }
   for (const item of state.milestoneRecords) add(item.photoPath);

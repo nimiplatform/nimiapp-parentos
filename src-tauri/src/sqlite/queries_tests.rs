@@ -41,6 +41,20 @@ fn rejects_ai_tags_outside_the_dimension_quick_tag_set() {
 }
 
 #[test]
+fn rejects_ai_tags_that_the_parent_did_not_confirm() {
+    let ai_tags = vec![JournalTagInput {
+        tag_id: "tag-1".to_string(),
+        domain: "observation".to_string(),
+        tag: "深度专注".to_string(),
+        source: "ai".to_string(),
+        confidence: None,
+    }];
+    let error = validate_observation_selection(Some("PO-OBS-CONC-001"), None, &ai_tags)
+        .expect_err("unconfirmed tag must not be stored");
+    assert!(error.contains("confirmed selectedTags"));
+}
+
+#[test]
 fn accepts_supported_dimension_and_tags() {
     let ai_tags = vec![JournalTagInput {
         tag_id: "tag-1".to_string(),

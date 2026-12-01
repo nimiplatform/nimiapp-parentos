@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, DashedAddButton, DialogTitle, OverlayShell, StatusBadge, Surface, cn } from '@nimiplatform/kit/ui';
 import type { JournalTagInsertRow } from '../../bridge/sqlite-bridge.js';
 import { ulid } from '../../bridge/ulid.js';
@@ -6,7 +6,7 @@ import { catchLog } from '../../infra/telemetry/catch-log.js';
 import type { ObservationDimension } from '../../knowledge-base/index.js';
 import { suggestJournalTags } from './ai-journal-tagging.js';
 import type { JournalTagSuggestion } from './ai-journal-tagging.js';
-import type { PhotoDraft, TagSuggestionStatus } from './journal-page-helpers.js';
+import type { ConfirmedJournalSelection, PhotoDraft, TagSuggestionStatus } from './journal-page-helpers.js';
 import { i18nText } from '../../i18n/index.js';
 
 
@@ -129,10 +129,11 @@ export interface SaveConfirmationModalProps {
   selectedTags: string[];
   dimensions: readonly ObservationDimension[];
   draftTextForTagging: string;
-  onConfirm: (aiTags: JournalTagInsertRow[]) => void;
+  onConfirm: (selection: ConfirmedJournalSelection) => void;
   onCancel: () => void;
 }
 
+// @nimi-authority: rule.parentos.jour.r010
 export function SaveConfirmationModal({
   textPreview, selectedDimension, selectedTags, dimensions,
   draftTextForTagging, onConfirm, onCancel,
@@ -141,11 +142,13 @@ export function SaveConfirmationModal({
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiSuggestion, setAiSuggestion] = useState<JournalTagSuggestion | null>(null);
   const [selectedAiTags, setSelectedAiTags] = useState<Set<string>>(new Set());
-  const ranRef = useRef(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (ranRef.current) return;
-    ranRef.current = true;
+    setAiStatus('idle');
+    setAiError(null);
+    setAiSuggestion(null);
+    setSelectedAiTags(new Set());
     if (draftTextForTagging.trim().length < 10) return;
 
     const candidateDimensions = selectedDimension
@@ -153,27 +156,25 @@ export function SaveConfirmationModal({
       : dimensions;
     if (candidateDimensions.length === 0) return;
 
+    const controller = new AbortController();
     setAiStatus('suggesting');
-    suggestJournalTags({ draftText: draftTextForTagging, candidateDimensions })
+    suggestJournalTags({ draftText: draftTextForTagging, candidateDimensions, signal: controller.signal })
       .then((suggestion) => {
-        if (suggestion.dimensionId) {
-          const dim = candidateDimensions.find((d) => d.dimensionId === suggestion.dimensionId);
-          const validTags = suggestion.tags.filter((tag) => dim?.quickTags.includes(tag) ?? false);
-          setAiSuggestion({ dimensionId: suggestion.dimensionId, tags: validTags });
-          setSelectedAiTags(new Set(validTags));
-        } else {
-          setAiSuggestion({ dimensionId: null, tags: [] });
-        }
+        if (controller.signal.aborted) return;
+        setAiSuggestion(suggestion);
+        setSelectedAiTags(new Set(suggestion.tags));
         setAiStatus('ready');
       })
       .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
         const msg = err instanceof Error ? err.message : String(err);
         catchLog('journal', 'ai-tag-analysis-failed', 'warn')(err);
         setAiError(msg);
         setAiSuggestion(null);
         setAiStatus('failed');
       });
-  }, [draftTextForTagging, selectedDimension, dimensions]);
+    return () => controller.abort();
+  }, [draftTextForTagging, selectedDimension, dimensions, attempt]);
 
   const handleToggleAiTag = (tag: string) => {
     setSelectedAiTags((prev) => {
@@ -184,38 +185,7 @@ export function SaveConfirmationModal({
   };
 
   const handleRetry = () => {
-    ranRef.current = false;
-    setAiStatus('idle');
-    setAiError(null);
-    setAiSuggestion(null);
-    setSelectedAiTags(new Set());
-    // Re-trigger via effect dependency — force by toggling ref
-    setTimeout(() => { ranRef.current = false; }, 0);
-    // Inline retry instead
-    const candidateDimensions = selectedDimension
-      ? dimensions.filter((d) => d.dimensionId === selectedDimension)
-      : dimensions;
-    if (candidateDimensions.length === 0) return;
-    setAiStatus('suggesting');
-    suggestJournalTags({ draftText: draftTextForTagging, candidateDimensions })
-      .then((suggestion) => {
-        if (suggestion.dimensionId) {
-          const dim = candidateDimensions.find((d) => d.dimensionId === suggestion.dimensionId);
-          const validTags = suggestion.tags.filter((tag) => dim?.quickTags.includes(tag) ?? false);
-          setAiSuggestion({ dimensionId: suggestion.dimensionId, tags: validTags });
-          setSelectedAiTags(new Set(validTags));
-        } else {
-          setAiSuggestion({ dimensionId: null, tags: [] });
-        }
-        setAiStatus('ready');
-      })
-      .catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : String(err);
-        catchLog('journal', 'ai-tag-analysis-retry-failed', 'warn')(err);
-        setAiError(msg);
-        setAiSuggestion(null);
-        setAiStatus('failed');
-      });
+    setAttempt((value) => value + 1);
   };
 
   const handleConfirm = () => {
@@ -227,7 +197,11 @@ export function SaveConfirmationModal({
         }
       }
     }
-    onConfirm(aiTags);
+    onConfirm({
+      dimensionId: selectedDimension ?? (aiTags.length > 0 ? aiSuggestion!.dimensionId : null),
+      tags: [...new Set([...selectedTags, ...aiTags.map((row) => row.tag)])],
+      aiTags,
+    });
   };
 
   const manualDim = selectedDimension ? dimensions.find((d) => d.dimensionId === selectedDimension) : null;
@@ -274,6 +248,7 @@ export function SaveConfirmationModal({
       {/* AI tag analysis section */}
       <div className="mb-5">
         <p className="mb-1.5 text-[13px] font-medium text-[var(--nimi-text-muted)]">{i18nText('Journal.tagging.title')}</p>
+        <p className="mb-2 text-[12px] text-[var(--nimi-text-muted)]">{i18nText('Journal.tagging.purpose')}</p>
 
         {aiStatus === 'suggesting' && (
           <div className="flex items-center gap-2 py-2">
@@ -307,7 +282,7 @@ export function SaveConfirmationModal({
               </span>
             )}
             {aiSuggestion!.tags.map((tag) => (
-              <button key={tag} onClick={() => handleToggleAiTag(tag)}
+              <button key={tag} aria-pressed={selectedAiTags.has(tag)} onClick={() => handleToggleAiTag(tag)}
                 className={cn(
                   'parentos-radius-full px-2 py-0.5 text-[12px] transition-colors',
                   selectedAiTags.has(tag)
@@ -322,6 +297,9 @@ export function SaveConfirmationModal({
 
         {aiStatus === 'idle' && draftTextForTagging.trim().length < 10 && (
           <p className="py-2 text-[12px] text-[var(--nimi-text-muted)]">{i18nText('Journal.tagging.textTooShort')}</p>
+        )}
+        {aiStatus === 'idle' && draftTextForTagging.trim().length >= 10 && (
+          <p className="py-2 text-[12px] text-[var(--nimi-text-muted)]">{i18nText('Journal.tagging.noCandidates')}</p>
         )}
       </div>
 

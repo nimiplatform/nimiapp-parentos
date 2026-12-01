@@ -1,4 +1,4 @@
-import type { JournalEntryRow } from '../../bridge/sqlite-bridge.js';
+import type { JournalEntryRow, JournalTagInsertRow } from '../../bridge/sqlite-bridge.js';
 import { i18nText } from '../../i18n/index.js';
 
 
@@ -14,6 +14,11 @@ export type VoiceDraftStatus =
   | 'transcribed'
   | 'transcription-failed';
 export type TagSuggestionStatus = 'idle' | 'suggesting' | 'ready' | 'failed';
+export interface ConfirmedJournalSelection {
+  dimensionId: string | null;
+  tags: string[];
+  aiTags: JournalTagInsertRow[];
+}
 export type KeepsakeReason =
   | 'commemorative'
   | 'first-time'

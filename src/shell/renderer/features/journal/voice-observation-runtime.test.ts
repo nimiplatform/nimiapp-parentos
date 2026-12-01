@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   createScenarioClientMock,
@@ -33,9 +33,22 @@ vi.mock('../settings/parentos-ai-config.js', () => ({
 }));
 
 import { hasVoiceTranscriptionRuntime, transcribeVoiceObservation } from './voice-observation-runtime.js';
+import { SilentVoiceRecordingError } from './voice-observation-audio.js';
+
+const decodeAudioDataMock = vi.fn();
+const closeAudioContextMock = vi.fn();
 
 describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
   beforeEach(() => {
+    decodeAudioDataMock.mockReset().mockResolvedValue({
+      numberOfChannels: 1,
+      getChannelData: () => new Float32Array([0, 0.2, -0.1]),
+    });
+    closeAudioContextMock.mockReset().mockResolvedValue(undefined);
+    vi.stubGlobal('AudioContext', class {
+      decodeAudioData = decodeAudioDataMock;
+      close = closeAudioContextMock;
+    });
     createScenarioClientMock.mockClear();
     getParentOSNimiClientMock.mockClear();
     hasCapabilityMock.mockReset().mockResolvedValue(true);
@@ -46,6 +59,8 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
       trace: { traceId: 'trace-stt-1', modelResolved: 'local-stt' },
     });
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('reports availability only when audio.transcribe is configured', async () => {
     await expect(hasVoiceTranscriptionRuntime()).resolves.toBe(true);
@@ -64,11 +79,51 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
     });
 
     expect(createScenarioClientMock).toHaveBeenCalledTimes(1);
+    expect(closeAudioContextMock).toHaveBeenCalledTimes(1);
     expect(runRuntimeSpeechTranscribeMock).toHaveBeenCalledWith(expect.objectContaining({
       appId: 'nimi.parentos',
       surfaceId: 'parentos.journal.voice-observation',
       audio: expect.objectContaining({ type: 'bytes', mimeType: 'audio/webm' }),
     }));
+  });
+
+  it('rejects digital silence before submitting a transcription job', async () => {
+    decodeAudioDataMock.mockResolvedValue({
+      numberOfChannels: 1,
+      getChannelData: () => new Float32Array([0, 2.0345869e-34, -2.0345869e-34]),
+    });
+    await expect(transcribeVoiceObservation({
+      audioBlob: new Blob(['silent-recording'], { type: 'audio/webm' }),
+      mimeType: 'audio/webm',
+    })).rejects.toBeInstanceOf(SilentVoiceRecordingError);
+    expect(runRuntimeSpeechTranscribeMock).not.toHaveBeenCalled();
+    expect(closeAudioContextMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts quiet signal in either channel and preserves bytes when decoding detaches input', async () => {
+    decodeAudioDataMock.mockImplementation(async (bytes: ArrayBuffer) => {
+      structuredClone(bytes, { transfer: [bytes] });
+      return {
+        numberOfChannels: 2,
+        getChannelData: (channel: number) => new Float32Array(channel === 0 ? [0, 0] : [0, 0.00001]),
+      };
+    });
+    await transcribeVoiceObservation({
+      audioBlob: new Blob(['quiet-recording'], { type: 'audio/webm' }),
+      mimeType: 'audio/webm',
+    });
+    expect(runRuntimeSpeechTranscribeMock.mock.calls[0]?.[0].audio.bytes)
+      .toEqual(new TextEncoder().encode('quiet-recording'));
+  });
+
+  it('does not dispatch undecodable audio and still releases the decoder', async () => {
+    decodeAudioDataMock.mockRejectedValue(new Error('decode failed'));
+    await expect(transcribeVoiceObservation({
+      audioBlob: new Blob(['broken-audio'], { type: 'audio/webm' }),
+      mimeType: 'audio/webm',
+    })).rejects.toThrow('decode failed');
+    expect(runRuntimeSpeechTranscribeMock).not.toHaveBeenCalled();
+    expect(closeAudioContextMock).toHaveBeenCalledTimes(1);
   });
 
   it('fails closed when the owner intent is missing or Runtime returns no transcript', async () => {

@@ -1,5 +1,6 @@
-import { Button, IconButton, Surface, TextareaField, TextField } from '@nimiplatform/kit/ui';
+import { Button, IconButton, Surface, TextareaField } from '@nimiplatform/kit/ui';
 import { useMemo, useState } from 'react';
+import { AppDateTimeField } from '../../app-shell/app-date-time-field.js';
 import {
   insertUnwearInterval,
   type OrthodonticApplianceRow,
@@ -103,7 +104,7 @@ export function OrthodonticUnwearForm({
       role="dialog"
       aria-modal="true"
       aria-label={i18nText('Orthodontic.unwear.dialogLabel')}
-      className="fixed inset-0 z-[100] grid place-items-center bg-[var(--nimi-scrim-modal)] p-4"
+      className="fixed inset-0 z-[var(--nimi-z-dialog)] grid place-items-center bg-[var(--nimi-scrim-modal)] p-4"
     >
       <Surface
         tone="overlay"
@@ -138,31 +139,25 @@ export function OrthodonticUnwearForm({
           </div>
         )}
 
-        <label className="flex flex-col gap-1 text-[14px] text-[var(--nimi-text-muted)]">
-          {i18nText('Orthodontic.unwear.startAt')}
-          <TextField
-            type="datetime-local"
-            value={startAt}
-            onChange={(e) => setStartAt(e.target.value)}
-            className="text-[14px]"
-          />
-        </label>
+        <AppDateTimeField
+          label={i18nText('Orthodontic.unwear.startAt')}
+          value={startAt}
+          onValueChange={setStartAt}
+        />
 
         {!openOnly && (
-          <label className="flex flex-col gap-1 text-[14px] text-[var(--nimi-text-muted)]">
-            {i18nText('Orthodontic.unwear.endAt')}
-            <TextField
-              type="datetime-local"
+          <div className="flex flex-col gap-1 text-[14px] text-[var(--nimi-text-muted)]">
+            <AppDateTimeField
+              label={i18nText('Orthodontic.unwear.endAt')}
               value={endAt}
-              onChange={(e) => setEndAt(e.target.value)}
-              className="text-[14px]"
+              onValueChange={setEndAt}
             />
             {endBeforeStart && (
               <span className="text-[13px] text-[var(--nimi-status-danger)]">
                 {i18nText('Orthodontic.unwear.error.endBeforeStart')}
               </span>
             )}
-          </label>
+          </div>
         )}
 
         <fieldset className="flex flex-col gap-1.5 border-0 p-0 text-[14px] text-[var(--nimi-text-muted)]">

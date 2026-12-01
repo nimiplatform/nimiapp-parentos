@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AppSelect } from '../../app-shell/app-select.js';
 import type { TodoRecurrenceRule, TodoRecurrencePreset, TodoRecurrenceUnit } from '../../bridge/sqlite-bridge.js';
 import { describeRecurrenceRule } from './todo-recurrence.js';
 import { i18nText } from '../../i18n/index.js';
@@ -69,7 +70,7 @@ export function TodoRecurrencePicker({ value, onChange }: TodoRecurrencePickerPr
       if (node && !node.contains(e.target as Node)) setOpen(false);
     };
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape' && !wrapperRef.current?.querySelector('[aria-expanded="true"]')) setOpen(false);
     };
     document.addEventListener('mousedown', handle);
     document.addEventListener('keydown', handleKey);
@@ -182,16 +183,15 @@ export function TodoRecurrencePicker({ value, onChange }: TodoRecurrencePickerPr
                   className="h-8 w-14 rounded-lg border px-2 text-[14px] outline-none"
                   style={{ borderColor: '#e5e7eb', background: '#ffffff' }}
                 />
-                <select
-                  value={customUnit}
-                  onChange={(e) => setCustomUnit(e.target.value as TodoRecurrenceUnit)}
-                  className="h-8 rounded-lg border px-2 text-[14px] outline-none"
-                  style={{ borderColor: '#e5e7eb', background: '#ffffff' }}
-                >
-                  {UNITS.map((u) => (
-                    <option key={u.unit} value={u.unit}>{u.label}</option>
-                  ))}
-                </select>
+                <div onMouseDown={(event) => event.stopPropagation()}>
+                  <AppSelect
+                    value={customUnit}
+                    onChange={(value) => setCustomUnit(value as TodoRecurrenceUnit)}
+                    options={UNITS.map((u) => ({ value: u.unit, label: u.label }))}
+                    aria-label={i18nText('DateTime.recurrenceUnit')}
+                    className="min-h-8 w-auto text-[14px]"
+                  />
+                </div>
               </div>
 
               {customUnit === 'week' && (

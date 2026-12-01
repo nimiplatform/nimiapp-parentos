@@ -30,6 +30,7 @@ import {
   ORTHO_CLINICAL_EVENT_OPTIONS,
 } from './orthodontic-modal-domain.js';
 import {
+  FieldDateInput,
   FieldInput,
   FieldSelect,
   FieldTextarea,
@@ -119,7 +120,7 @@ export function CaseFormModal({
         options={CASE_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
       <FieldSelect label={i18nText('Orthodontic.modal.common.stage')} value={stage} onChange={(v) => setStage(v as OrthodonticStage)}
         options={CASE_CREATE_STAGE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
-      <FieldInput label={i18nText('Orthodontic.modal.common.startDate')} type="date" value={startedAt} onChange={setStartedAt} />
+      <FieldDateInput label={i18nText('Orthodontic.modal.common.startDate')} value={startedAt} onChange={setStartedAt} />
       <FieldInput label={i18nText('Orthodontic.modal.common.institution')} value={providerInstitution} onChange={setProviderInstitution} placeholder={i18nText('Orthodontic.modal.common.optional')} />
       <FieldTextarea label={i18nText('Orthodontic.modal.common.notes')} value={notes} onChange={setNotes} placeholder={i18nText('Orthodontic.modal.common.optional')} />
       <ModalFooter onCancel={onClose} onSubmit={() => void handleSubmit()} submitLabel={i18nText('Orthodontic.modal.common.save')} />
@@ -300,7 +301,7 @@ export function EditCaseFormModal({
         onChange={(v) => setCaseType(v as WritableOrthodonticCaseType)}
         options={CASE_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
       />
-      <FieldInput label={i18nText('Orthodontic.modal.common.startDate')} type="date" value={startedAt} onChange={setStartedAt} />
+      <FieldDateInput label={i18nText('Orthodontic.modal.common.startDate')} value={startedAt} onChange={setStartedAt} />
 
       {primaryAppliance && (showHoursField || showAlignerPlanFields) && (
         <>
@@ -520,7 +521,7 @@ export function OrthoClinicalEventModal({
       <FieldSelect label={i18nText('Orthodontic.modal.clinical.eventType')} value={eventType}
         onChange={(v) => setEventType(v as OrthoClinicalEventType)}
         options={ORTHO_CLINICAL_EVENT_OPTIONS.map((o) => ({ value: o.value, label: i18nText('Orthodontic.modal.clinical.eventOption', { label: o.label, description: o.desc }) }))} />
-      <FieldInput label={i18nText('Orthodontic.modal.clinical.date')} type="date" value={eventDate} onChange={setEventDate} />
+      <FieldDateInput label={i18nText('Orthodontic.modal.clinical.date')} value={eventDate} onChange={setEventDate} />
       {!isEditing && advancesReview && activeAppliances.length > 0 && (
         <>
           <FieldSelect label={i18nText('Orthodontic.modal.clinical.appliedAppliance')} value={appliedToApplianceId}

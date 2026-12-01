@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import { Button, IconButton, NimiText, Surface, TextareaField, cn } from '@nimiplatform/kit/ui';
 import { PhotoBar } from './journal-sub-components.js';
 import { VoiceIdleEntry, VoiceRecordingPanel, VoicePreviewPanel } from './journal-voice-card.js';
+import { JournalVoicePlayer } from './journal-voice-player.js';
 import type { VoiceRecordingSession } from './voice-observation-recorder.js';
 import {
   type EmojiCategory,
@@ -29,6 +30,9 @@ export function JournalPageCapture(props: {
   restorableDraft: JournalLocalDraftRecord | null;
   editingEntry: JournalEntryRow | null;
   editingEntryLabel: string | null;
+  savedTagOptions: string[];
+  selectedTags: string[];
+  onToggleSavedTag: (tag: string) => void;
   onDiscardLocalDraft: () => void;
   onRestoreLocalDraft: (draft: JournalLocalDraftRecord) => void;
   onResetComposer: () => void;
@@ -172,6 +176,21 @@ export function JournalPageCapture(props: {
                   {i18nText('Journal.capture.cancelEdit')}
                 </button>
               </Surface>
+              {props.savedTagOptions.length > 0 ? (
+                <fieldset className="mt-3">
+                  <legend className="mb-1 text-[13px] text-[var(--nimi-text-muted)]">{i18nText('Journal.entryList.tagsLabel')}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {props.savedTagOptions.map((tag) => (
+                      <Button key={tag} type="button" size="sm"
+                        tone={props.selectedTags.includes(tag) ? 'primary' : 'secondary'}
+                        aria-pressed={props.selectedTags.includes(tag)}
+                        onClick={() => props.onToggleSavedTag(tag)}>
+                        {tag}
+                      </Button>
+                    ))}
+                  </div>
+                </fieldset>
+              ) : null}
             </div>
           ) : null}
 
@@ -217,6 +236,12 @@ export function JournalPageCapture(props: {
               {props.photoDrafts.length > 0 ? (
                 <div className="px-5 pb-4">
                   <PhotoBar drafts={props.photoDrafts} onAdd={props.onAddPhotos} onRemove={props.onRemovePhotoDraft} inputRef={props.photoInputRef} />
+                </div>
+              ) : null}
+
+              {props.editingEntry?.voicePath ? (
+                <div className="px-5 pb-4">
+                  <JournalVoicePlayer entry={props.editingEntry} />
                 </div>
               ) : null}
 

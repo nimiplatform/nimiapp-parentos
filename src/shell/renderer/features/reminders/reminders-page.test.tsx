@@ -178,7 +178,12 @@ describe('RemindersPage', () => {
       expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     });
     const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    fireEvent.change(screen.getByLabelText('安排日期'), { target: { value: futureDate } });
+    fireEvent.click(screen.getByLabelText('安排日期'));
+    const [year, month, day] = futureDate.split('-').map(Number);
+    fireEvent.click(within(await screen.findByRole('listbox', { name: '年份' })).getByRole('option', { name: String(year) }));
+    fireEvent.click(within(screen.getByRole('listbox', { name: '月份' })).getByRole('option', { name: String(month).padStart(2, '0') }));
+    fireEvent.click(within(screen.getByRole('listbox', { name: '日期' })).getByRole('option', { name: String(day).padStart(2, '0') }));
+    fireEvent.click(screen.getByRole('button', { name: '确定' }));
     fireEvent.click(screen.getByRole('button', { name: '确认' }));
     await waitFor(() => {
       expect(vi.mocked(applyReminderAction)).toHaveBeenCalledWith(expect.objectContaining({

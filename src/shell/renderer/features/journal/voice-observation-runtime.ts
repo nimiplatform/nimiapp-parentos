@@ -8,6 +8,7 @@ import {
   requireParentosAIConfigCapability,
 } from '../settings/parentos-ai-config.js';
 import { isParentosAISurfaceExecutable } from '../settings/parentos-ai-surface-policy.js';
+import { assertRecordedAudioHasSignal } from './voice-observation-audio.js';
 
 const PARENTOS_APP_ID = 'nimi.parentos';
 const MAX_TRANSCRIPTION_AUDIO_BYTES = 32 * 1024 * 1024;
@@ -52,7 +53,9 @@ export async function transcribeVoiceObservation(input: {
   }
   await requireParentosAIConfigCapability(PARENTOS_AUDIO_TRANSCRIBE_CAPABILITY_CONTRACT);
 
-  const audio = new Uint8Array(await input.audioBlob.arrayBuffer());
+  const audioBytes = await input.audioBlob.arrayBuffer();
+  await assertRecordedAudioHasSignal(audioBytes);
+  const audio = new Uint8Array(audioBytes);
   const result = await runRuntimeSpeechTranscribe({
     runtime: {
       ai: createNimiLocalAppRuntimeScenarioJobClient(getParentOSNimiClient().ai),

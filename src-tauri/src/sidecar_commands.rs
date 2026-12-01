@@ -11,6 +11,7 @@ use crate::{
 
 pub const PARENTOS_DIRECT_SIDECAR_COMMANDS: &[&str] = &[
     "save_journal_voice_audio",
+    "read_journal_voice_audio",
     "delete_journal_voice_audio",
     "save_journal_photo",
     "save_child_avatar",
@@ -190,6 +191,13 @@ struct SaveJournalVoiceAudioArgs {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct DeleteJournalVoiceAudioArgs {
     path: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ReadJournalVoiceAudioArgs {
+    child_id: String,
+    entry_id: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1473,6 +1481,13 @@ pub fn dispatch_parentos_sidecar_command(
                     args.mime_type,
                     args.audio_base64,
                 ),
+            )
+        }
+        "read_journal_voice_audio" => {
+            let args: ReadJournalVoiceAudioArgs = parse_args(command, payload)?;
+            serialize_result(
+                command,
+                journal_audio::read_journal_voice_audio(args.child_id, args.entry_id),
             )
         }
         "delete_journal_voice_audio" => {

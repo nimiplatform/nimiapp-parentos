@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { Button, Surface, TextField, cn } from '@nimiplatform/kit/ui';
+import { Button, Surface, cn } from '@nimiplatform/kit/ui';
+import { AppDateTimeField } from '../../app-shell/app-date-time-field.js';
 import {
   RECORDED_AT_PRESETS,
   formatRecordedAtLabel,
@@ -89,7 +90,9 @@ function RecordedAtPopover(props: {
       }
     };
     const escHandler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') props.onClose();
+      // Kit's date panel handles Escape in capture. An open time select owns it too.
+      if (event.key === 'Escape'
+        && !panelRef.current?.querySelector('[aria-expanded="true"]')) props.onClose();
     };
     document.addEventListener('mousedown', handler);
     document.addEventListener('keydown', escHandler);
@@ -141,13 +144,12 @@ function RecordedAtPopover(props: {
             );
           })}
         </div>
-        <label className="mb-1.5 block text-[12px] text-[var(--nimi-text-muted)]">{i18nText('Journal.recordedAtPicker.customTime')}</label>
-        <TextField
-          type="datetime-local"
+        <AppDateTimeField
+          label={i18nText('Journal.recordedAtPicker.customTime')}
           value={customValue}
           max={maxDatetime}
-          onChange={(event) => setCustomValue(event.target.value)}
-          className="min-h-0 w-full parentos-radius-sm px-2 py-1.5 text-[13px]"
+          onValueChange={setCustomValue}
+          allowClear={false}
         />
         <div className="flex items-center justify-end gap-2 mt-3">
           <Button
@@ -161,6 +163,7 @@ function RecordedAtPopover(props: {
           </Button>
           <Button
             type="button"
+            disabled={!fromDatetimeLocalValue(customValue) || customValue > maxDatetime}
             onClick={() => {
               const iso = fromDatetimeLocalValue(customValue);
               if (iso) props.onChange(iso);

@@ -6,6 +6,25 @@
     "loading": "Loading...",
     "logoAlt": "ParentOS logo"
   },
+  "DateTime": {
+    "picker": {
+      "panelTitle": "Date",
+      "yearHeader": "Year",
+      "monthHeader": "Month",
+      "dayHeader": "Day",
+      "yearWheelAriaLabel": "Year",
+      "monthWheelAriaLabel": "Month",
+      "dayWheelAriaLabel": "Day",
+      "todayButton": "Today",
+      "clearButton": "Clear",
+      "confirmButton": "Confirm",
+      "clearValueAriaLabel": "Clear date"
+    },
+    "recurrenceUnit": "Recurrence interval unit",
+    "hour": "Hour",
+    "minute": "Minute",
+    "onOrAfter": "Choose {{date}} or a later date."
+  },
   "Onboarding": {
     "title": {
       "line1": "Science with you at every step",
@@ -2004,6 +2023,7 @@
       "saveFailed": "Could not save this entry. Keep it open and try again.",
       "recordingStartFailed": "Could not start recording. Check microphone permission.",
       "recordingFailed": "Recording failed. Try again.",
+      "recordingSilent": "No sound was detected in this recording. Check that your microphone is connected and unmuted, then delete this recording and record again.",
       "transcriptionFailed": "Transcription failed. You can still save the voice recording."
     },
     "focus": {
@@ -2302,6 +2322,13 @@
       "transcribed": "Ready to save",
       "transcriptionFailed": "Transcription failed, but you can still save the voice recording"
     },
+    "voicePlayer": {
+      "play": "Play recording",
+      "loading": "Loading recording…",
+      "label": "Listen to recording",
+      "failed": "This recording could not be played. The file may be missing, damaged, or temporarily unreadable.",
+      "retry": "Reload recording"
+    },
     "voiceCard": {
       "startAria": "Start voice recording",
       "startPrompt": "Click to start voice recording",
@@ -2316,7 +2343,7 @@
       "deleteRecording": "Delete recording",
       "transcribing": "AI is transcribing...",
       "transcribe": "Convert to text",
-      "transcribeUnavailable": "Voice transcription is unavailable, but you can still save the voice recording.",
+      "transcribeUnavailable": "You can save the recording as it is. To turn speech into text, check your transcription model in Settings → AI settings.",
       "transcriptLabel": "Transcript (editable)",
       "transcriptPlaceholder": "Edit the transcript here..."
     },
@@ -2341,7 +2368,6 @@
         "noKeepsakeBody": "Mark entries as keepsakes to save first milestones, awards, finished books, and other moments worth remembering."
       },
       "entryCount": "{{count}} entries",
-      "voiceSavedFallback": "Voice recording saved",
       "observationDimension": "Observation · {{dimension}}",
       "contentType": {
         "mixed": "Voice + text",
@@ -2354,10 +2380,15 @@
       "analyzing": "AI is analyzing...",
       "analyzingKeywords": "AI is analyzing growth keywords...",
       "unavailable": "AI growth keywords are unavailable",
-      "analysisUnavailable": "AI analysis is unavailable",
+      "analysisUnavailable": "Tag recognition failed. Retry or save your entry without AI tags.",
+      "purpose": "Suggested tags for this entry. Click to deselect; confirmed tags are saved for review and advisor context.",
+      "invalidResponse": "AI returned invalid tag data. Please retry.",
+      "incompleteResponse": "AI did not return a complete, usable tag result. Please retry.",
+      "inputTooLong": "This text is too long for tag recognition. Save the original entry, or shorten it and try again.",
+      "noCandidates": "No growth tags are available for this age. You can save the entry without tags.",
       "retry": "Retry",
       "dimension": "Growth direction · {{dimension}}",
-      "noKeywords": "No growth keywords detected",
+      "noKeywords": "No matching growth tags. You can save the entry without tags.",
       "textTooShort": "Text is too short; skipping AI analysis"
     },
     "photoBar": {
@@ -2448,8 +2479,8 @@
       }
     },
     "leave": {
-      "title": "Save your changes?",
-      "description": "Save or discard your changes before leaving, or keep editing.",
+      "title": "Keep this moment?",
+      "description": "This journal entry has unsaved changes. Save them to your growth timeline, or return to keep writing.",
       "cancel": "Keep editing",
       "discard": "Discard changes",
       "save": "Save and leave"
@@ -4826,6 +4857,8 @@
     "title": "AI analysis",
     "regenerate": "Regenerate",
     "generating": "Generating",
+    "update": "Update",
+    "updating": "Updating",
     "refresh": "Refresh",
     "unavailable": {
       "notConfigured": "No AI model is configured yet. Set one up to view AI analysis.",
@@ -4836,7 +4869,7 @@
     "openAISettings": "AI Settings",
     "retry": "Retry",
     "safeFallback": "Data has been recorded. Update it regularly to get a more accurate analysis.",
-    "truncatedSuffix": " (The response may be incomplete. Click the assistant avatar to regenerate.)",
+    "truncatedSuffix": " (The response may be incomplete. Click Update in the top right to regenerate.)",
     "domain": {
       "overview": "overall development",
       "growth": "growth and development",

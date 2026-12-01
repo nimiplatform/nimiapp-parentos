@@ -3,6 +3,7 @@ import { Button, IconButton, Surface, TextareaField } from '@nimiplatform/kit/ui
 import type { VoiceDraft } from './journal-page-helpers.js';
 import type { VoiceRecordingSession } from './voice-observation-recorder.js';
 import { i18nText } from '../../i18n/index.js';
+import { pauseOtherJournalAudio } from './journal-voice-player.js';
 
 
 const BAR_COUNT = 36;
@@ -273,6 +274,7 @@ export function VoicePreviewPanel({
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackFailed, setPlaybackFailed] = useState(false);
   const transcribing = voiceDraft.status === 'transcribing';
   const transcribed = voiceDraft.status === 'transcribed' || voiceDraft.transcript.length > 0;
 
@@ -295,7 +297,10 @@ export function VoicePreviewPanel({
   const togglePlay = () => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (audio.paused) void audio.play();
+    if (audio.paused) {
+      setPlaybackFailed(false);
+      void audio.play().catch(() => setPlaybackFailed(true));
+    }
     else audio.pause();
   };
 
@@ -350,9 +355,17 @@ export function VoicePreviewPanel({
         />
 
         {voiceDraft.previewUrl ? (
-          <audio ref={audioRef} src={voiceDraft.previewUrl} preload="metadata" className="hidden" />
+          <audio ref={audioRef} data-journal-audio src={voiceDraft.previewUrl} preload="metadata" className="hidden"
+            onPlay={(event) => pauseOtherJournalAudio(event.currentTarget)}
+            onError={() => setPlaybackFailed(true)} />
         ) : null}
       </Surface>
+
+      {playbackFailed ? (
+        <p role="alert" className="text-center text-[12px] text-[var(--nimi-status-danger)]">
+          {i18nText('Journal.voicePlayer.failed')}
+        </p>
+      ) : null}
 
       {!transcribed ? (
         <div className="flex items-center justify-center">
@@ -390,7 +403,7 @@ export function VoicePreviewPanel({
         </p>
       ) : null}
       {voiceDraft.error ? (
-        <p className="text-center text-[12px] text-[var(--nimi-status-danger)]">{voiceDraft.error}</p>
+        <p role="alert" className="text-center text-[12px] text-[var(--nimi-status-danger)]">{voiceDraft.error}</p>
       ) : null}
 
       {transcribed ? (

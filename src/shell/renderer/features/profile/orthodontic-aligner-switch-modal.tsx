@@ -5,6 +5,7 @@ import { Surface } from '@nimiplatform/kit/ui';
  * action so the multi-appliance grid can target a specific appliance.
  */
 import { useState } from 'react';
+import { AppDateTimeField } from '../../app-shell/app-date-time-field.js';
 import {
   insertOrthodonticCheckin,
   type OrthodonticApplianceRow,
@@ -131,11 +132,10 @@ export function OrthodonticAlignerSwitchModal({
         </div>
       )}
 
-      <FieldInput
+      <AppDateTimeField
         label={i18nText('Orthodontic.alignerSwitch.timeLabel')}
-        type="datetime-local"
         value={at}
-        onChange={setAt}
+        onValueChange={setAt}
       />
 
       <ModalFooter

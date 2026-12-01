@@ -1,6 +1,8 @@
-import { ConfirmDialog, IconButton, Surface, TextField } from '@nimiplatform/kit/ui';
+import { ConfirmDialog, DatePicker, IconButton, Surface, TextField } from '@nimiplatform/kit/ui';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppSelect } from '../../app-shell/app-select.js';
+import { datePickerLabels } from '../../app-shell/app-date-picker-labels.js';
 import { saveTextFileViaDialog } from '../reports/report-export.js';
 import { catchLog } from '../../infra/telemetry/catch-log.js';
 import type { MeasurementRow } from '../../bridge/sqlite-bridge.js';
@@ -46,12 +48,6 @@ const DATE_RANGE_OPTIONS: ReadonlyArray<{ value: DateRangeKey; label: string }> 
   { value: '6m', label: i18nText('GrowthCurve.history.rangeSixMonths') },
   { value: '3m', label: i18nText('GrowthCurve.history.rangeThreeMonths') },
 ];
-
-// A native <select> keeps focus while its option list is open, so the kit
-// select's focus look (blue border + ring) also covers the open state and
-// replaces the system focus outline.
-const FILTER_SELECT_CLASS =
-  'h-8 cursor-pointer rounded-full border border-[var(--nimi-border-subtle)] bg-[var(--nimi-surface-panel)] px-3 text-[12px] font-medium text-[var(--nimi-text-secondary)] outline-none transition-[border-color,box-shadow] focus:border-[var(--nimi-field-focus)] focus:ring-[length:var(--nimi-focus-ring-width)] focus:ring-[var(--nimi-focus-ring-color)]';
 
 function withinDateRange(measuredAtIso: string, range: DateRangeKey): boolean {
   if (range === 'all') return true;
@@ -235,21 +231,16 @@ export function GrowthCurveHistoryTable({
             {i18nText('GrowthCurve.history.rowCount', { count: filteredRows.length })}
           </span>
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <select
+            <AppSelect
               aria-label={i18nText('GrowthCurve.history.timeRangeFilter')}
               value={dateRangeKey}
-              onChange={(event) => {
-                setDateRangeKey(event.target.value as DateRangeKey);
+              onChange={(value) => {
+                setDateRangeKey(value as DateRangeKey);
                 setPage(1);
               }}
-              className={FILTER_SELECT_CLASS}
-            >
-              {DATE_RANGE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              options={[...DATE_RANGE_OPTIONS]}
+              className="min-h-8 w-auto rounded-full text-[12px]"
+            />
             <button
               type="button"
               onClick={() => void handleExportCsv().catch(catchLog('growth-history', 'action:export-csv-failed'))}
@@ -294,12 +285,18 @@ export function GrowthCurveHistoryTable({
                   >
                     <td className="py-4 text-[var(--nimi-text-primary)]">
                       {isEditing ? (
-                        <TextField
-                          type="date"
-                          value={editDate}
-                          onChange={(event) => onEditDateChange(event.target.value)}
-                          className="min-h-0 w-[130px] px-1.5 py-0.5 text-[14px]"
-                        />
+                        <>
+                          <label htmlFor={`growth-measured-at-${measurement.measurementId}`} className="sr-only">{t('Profile.rich.common.date')}</label>
+                          <DatePicker
+                            id={`growth-measured-at-${measurement.measurementId}`}
+                            labels={datePickerLabels()}
+                            value={editDate}
+                            onValueChange={onEditDateChange}
+                            maxDate="2100-12-31"
+                            size="sm"
+                            className="min-h-0 w-[130px] px-1.5 py-0.5 text-[14px]"
+                          />
+                        </>
                       ) : measurement.measuredAt.split('T')[0]}
                     </td>
                     <td className="py-4 text-[var(--nimi-text-secondary)]">

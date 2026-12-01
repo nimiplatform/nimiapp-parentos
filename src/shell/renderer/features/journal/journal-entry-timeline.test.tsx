@@ -8,6 +8,10 @@ vi.mock('@tauri-apps/api/core', () => ({
   convertFileSrc: (value: string) => value,
 }));
 
+vi.mock('../../bridge/media-src.js', () => ({
+  toMediaSrc: (value: string) => `nimi-app-asset://test/${encodeURIComponent(value)}`,
+}));
+
 vi.mock('../../knowledge-base/index.js', () => ({
   OBSERVATION_DIMENSIONS: [
     {
@@ -44,6 +48,22 @@ function createJournalEntry(overrides: Record<string, unknown> = {}) {
 }
 
 describe('JournalEntryTimeline', () => {
+  it('exposes saved audio for voice-only and mixed entries, including after remount', () => {
+    const entries = [
+      createJournalEntry({ contentType: 'voice', textContent: null, voicePath: 'C:/voice/one.webm' }),
+      createJournalEntry({ entryId: 'entry-2', contentType: 'mixed', voicePath: 'C:/voice/two.webm' }),
+    ];
+    const view = () => <JournalEntryTimeline entries={entries} entryFilter="all" onFilterChange={() => {}}
+      recorderProfiles={null} onEditEntry={() => {}} />;
+    const first = render(view());
+    expect(screen.getAllByLabelText('录音回听')).toHaveLength(2);
+    expect(first.container.querySelectorAll('audio[controls]')).toHaveLength(2);
+    expect(screen.queryByText('语音记录已保存')).toBeNull();
+    first.unmount();
+    render(view());
+    expect(screen.getAllByRole('button', { name: '播放录音' })).toHaveLength(2);
+  });
+
   it('calls the AI callback with the clicked entry', () => {
     const entry = createJournalEntry();
     const onAskAiAboutEntry = vi.fn();

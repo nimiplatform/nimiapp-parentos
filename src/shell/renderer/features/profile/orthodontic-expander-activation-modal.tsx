@@ -6,6 +6,7 @@ import { Surface } from '@nimiplatform/kit/ui';
  * deliberately does not structure it (PO-ORTHO-014).
  */
 import { useState } from 'react';
+import { AppDateTimeField } from '../../app-shell/app-date-time-field.js';
 import {
   insertOrthodonticCheckin,
   type OrthodonticApplianceRow,
@@ -115,11 +116,10 @@ export function OrthodonticExpanderActivationModal({
         </div>
       )}
 
-      <FieldInput
+      <AppDateTimeField
         label={i18nText('Orthodontic.expanderActivation.timeLabel')}
-        type="datetime-local"
         value={at}
-        onChange={setAt}
+        onValueChange={setAt}
       />
 
       <FieldTextarea

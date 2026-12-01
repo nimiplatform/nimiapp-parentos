@@ -196,6 +196,42 @@ async function assertPathMissing(filePath) {
   assert.fail(`path should not exist: ${filePath}`);
 }
 
+test('confirmed journal AI tags round-trip atomically, survive edits and are removed with the selection', async () => {
+  await withSidecarSession(async (session) => {
+    const run = (command, payload = {}) => session.expectResult(session.commandBody(command, payload));
+    const now = '2026-10-28T00:00:00.000Z';
+    const childId = '01K00000000000000000000001';
+    const familyId = '01K00000000000000000000002';
+    const entryId = '01K00000000000000000000003';
+    await run('db_init', { appAccountId: 'journal-tags-test', admittedReminderRuleIds: ['PO-REM-VAC-001'] });
+    await run('create_family', { familyId, displayName: 'Journal test', now });
+    await run('create_child', { childId, familyId, displayName: 'Journal child', gender: 'female', birthDate: '2020-01-01', nurtureMode: 'balanced', now });
+    const payload = {
+      childId, entryId, contentType: 'text', textContent: '遇到困难后继续尝试。', recordedAt: now,
+      ageMonths: 81, keepsake: 0, dimensionId: 'PO-OBS-GROW-001', selectedTags: '["失败后再试","迎接挑战"]',
+      aiTags: [{ tagId: '01K00000000000000000000004', domain: 'observation', source: 'ai', tag: '失败后再试', confidence: null }], now,
+    };
+    await run('insert_journal_entry_with_tags', payload);
+    const [entry] = await run('get_journal_entries', { childId });
+    assert.equal(entry.dimensionId, payload.dimensionId);
+    assert.deepEqual(JSON.parse(entry.selectedTags), ['失败后再试', '迎接挑战']);
+    const originalTags = await run('get_journal_tags', { entryId });
+    assert.equal(originalTags.length, 1);
+    await run('update_journal_entry_with_tags', { ...payload, textContent: '补充说明：最后完成了。', aiTags: [] });
+    assert.deepEqual(await run('get_journal_tags', { entryId }), originalTags);
+    await run('update_journal_entry_with_tags', payload);
+    assert.deepEqual(await run('get_journal_tags', { entryId }), originalTags, 'resubmission must not duplicate provenance');
+    const error = await session.expectErr(session.commandBody('update_journal_entry_with_tags', { ...payload, textContent: 'This must not replace the entry', selectedTags: '["迎接挑战"]' }));
+    assert.match(error.details.cause, /confirmed selectedTags/);
+    const [unchanged] = await run('get_journal_entries', { childId });
+    assert.equal(unchanged.textContent, payload.textContent);
+    await run('update_journal_entry_with_tags', { ...payload, selectedTags: '["迎接挑战"]', aiTags: [] });
+    assert.deepEqual(await run('get_journal_tags', { entryId }), []);
+    const [edited] = await run('get_journal_entries', { childId });
+    assert.deepEqual(JSON.parse(edited.selectedTags), ['迎接挑战']);
+  });
+});
+
 test('complete backup restores real saved media on a second host and keeps child deletion working', async () => {
   await withSidecarSession(async (source) => {
     const run = (command, payload = {}) => source.expectResult(source.commandBody(command, payload));
@@ -234,6 +270,9 @@ test('complete backup restores real saved media on a second host and keeps child
       const [attachment] = await restore('get_attachments', { childId });
       assert.deepEqual(await readFile(child.avatarPath), Buffer.from(imageBase64, 'base64'));
       assert.deepEqual(await readFile(entry.voicePath), wav);
+      assert.deepEqual(await restore('read_journal_voice_audio', { childId, entryId }), {
+        audioBase64: wav.toString('base64'), mimeType: 'audio/wav',
+      });
       assert.deepEqual(await readFile(JSON.parse(entry.photoPaths)[0]), Buffer.from(imageBase64, 'base64'));
       assert.deepEqual(await readFile(attachment.filePath), Buffer.from(imageBase64, 'base64'));
       for (const file of [child.avatarPath, entry.voicePath, JSON.parse(entry.photoPaths)[0], attachment.filePath]) {

@@ -19,6 +19,8 @@ ParentOS is available in both **Desktop (Windows x64 / macOS arm64)** and **Host
 
 ### 3. Growth Journal & Structured Reports
 - Capture everyday moments with notes, photos, voice transcription, keepsake flags, and observation tags.
+- Choose **Voice note** in the journal to record and listen back. Select **Convert to text** to review the transcript. If the microphone captured silence, the app prompts you to record again. You can also save the audio alone, then play, pause or seek from the timeline or while editing. Playback works without AI.
+- When saving a note or a reviewed transcript, choose which suggested tags to keep. The saved tags appear with the entry and can give the Advisor context. You can save the original entry even if no tags match or recognition fails.
 - Review periodic local structured reports under **Reports**; when an AI text model is configured, you can also generate narrative summaries grounded in your recorded facts.
 
 ### 4. Growth Advisor & AI Model Routing

@@ -1,5 +1,6 @@
-import { Button, DashedAddButton, Surface, TextField } from '@nimiplatform/kit/ui';
+import { Button, DashedAddButton, DatePicker, Surface, TextField } from '@nimiplatform/kit/ui';
 import { useEffect, useRef, useState } from 'react';
+import { datePickerLabels } from '../../app-shell/app-date-picker-labels.js';
 import {
   attachOrthodonticPhoto,
   canonicalizePhotoMime,
@@ -228,10 +229,12 @@ export function OrthodonticPhotoCaptureModal({
         />
 
         <Field label={i18nText('Orthodontic.photoCapture.sessionDate')}>
-          <TextField
-            type="date"
+          <DatePicker
             value={sessionDate}
-            onChange={(e) => setSessionDate(e.target.value)}
+            labels={datePickerLabels()}
+            contentLayer="dialog"
+            onValueChange={setSessionDate}
+            maxDate="2100-12-31"
             className="w-full"
           />
         </Field>

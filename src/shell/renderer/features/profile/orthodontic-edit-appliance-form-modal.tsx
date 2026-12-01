@@ -11,6 +11,7 @@ import { catchLog } from '../../infra/telemetry/catch-log.js';
 import { applianceTypeLabel } from './orthodontic-derive.js';
 import { applianceRequiresPrescribedHours } from './orthodontic-modal-domain.js';
 import {
+  FieldDateInput,
   FieldInput,
   FieldTextarea,
   Modal,
@@ -225,7 +226,7 @@ export function EditApplianceFormModal({
         </>
       )}
 
-      <FieldInput label={i18nText('Orthodontic.modal.appliance.nextReviewDate')} type="date" value={nextReviewDate} onChange={setNextReviewDate}
+      <FieldDateInput label={i18nText('Orthodontic.modal.appliance.nextReviewDate')} value={nextReviewDate} onChange={setNextReviewDate}
         placeholder={i18nText('Orthodontic.modal.appliance.nextReviewDatePlaceholder')} />
       {!nextReviewValid && (
         <div className="text-[13px] text-[var(--nimi-status-danger)]">

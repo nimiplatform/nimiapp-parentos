@@ -1,5 +1,8 @@
+use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine};
+use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::app_storage;
@@ -11,6 +14,71 @@ const JOURNAL_AUDIO_DIR: &str = "journal/audio";
 #[serde(rename_all = "camelCase")]
 pub struct SavedJournalVoiceAudio {
     pub path: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalVoiceAudio {
+    pub audio_base64: String,
+    pub mime_type: String,
+}
+
+// @nimi-authority: rule.parentos.jour.r007
+#[tauri::command]
+pub fn read_journal_voice_audio(
+    child_id: String,
+    entry_id: String,
+) -> Result<JournalVoiceAudio, String> {
+    let conn = crate::sqlite::get_conn()?.lock()?;
+    read_voice_audio_at(&resolve_audio_root()?, &conn, &child_id, &entry_id)
+}
+
+fn read_voice_audio_at(
+    root: &Path,
+    conn: &Connection,
+    child_id: &str,
+    entry_id: &str,
+) -> Result<JournalVoiceAudio, String> {
+    let child_id = sanitize_segment(child_id, "child_id")?;
+    let voice_path: String = conn.query_row(
+        "SELECT voicePath FROM journal_entries WHERE childId = ?1 AND entryId = ?2 AND voicePath IS NOT NULL",
+        params![child_id, entry_id], |row| row.get(0),
+    ).map_err(|error| format!("journal recording not found: {error}"))?;
+    let root = root
+        .canonicalize()
+        .map_err(|error| format!("audio root unavailable: {error}"))?;
+    let child_root = root.join(&child_id);
+    let path = Path::new(&voice_path)
+        .canonicalize()
+        .map_err(|error| format!("recording unavailable: {error}"))?;
+    if path.parent() != Some(child_root.as_path()) {
+        return Err("recording is outside the child's audio storage".to_string());
+    }
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default();
+    let mime_type = match extension.to_ascii_lowercase().as_str() {
+        "webm" => "audio/webm",
+        "ogg" => "audio/ogg",
+        "wav" => "audio/wav",
+        "m4a" | "mp4" => "audio/mp4",
+        "aac" => "audio/aac",
+        "mp3" => "audio/mpeg",
+        _ => return Err("unsupported journal audio format".to_string()),
+    };
+    let file = fs::File::open(&path).map_err(|error| format!("recording unreadable: {error}"))?;
+    let mut bytes = Vec::new();
+    file.take((MAX_AUDIO_OBJECT_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("recording read failed: {error}"))?;
+    if bytes.is_empty() || bytes.len() > MAX_AUDIO_OBJECT_BYTES {
+        return Err("recording is empty or exceeds the audio size limit".to_string());
+    }
+    Ok(JournalVoiceAudio {
+        audio_base64: BASE64_STANDARD.encode(bytes),
+        mime_type: mime_type.to_string(),
+    })
 }
 
 fn resolve_audio_root() -> Result<PathBuf, String> {
@@ -29,7 +97,7 @@ fn sanitize_segment(value: &str, label: &str) -> Result<String, String> {
     if trimmed.is_empty() {
         return Err(format!("{label} must not be empty"));
     }
-    if trimmed.contains('/') || trimmed.contains('\\') {
+    if trimmed == "." || trimmed == ".." || trimmed.contains(['/', '\\', ':']) {
         return Err(format!("{label} must not contain path separators"));
     }
     Ok(trimmed.to_string())
@@ -142,9 +210,64 @@ pub fn delete_child_dir(child_id: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{delete_child_dir_at, delete_journal_voice_audio, save_journal_voice_audio};
+    use super::{
+        delete_child_dir_at, delete_journal_voice_audio, read_voice_audio_at,
+        save_journal_voice_audio,
+    };
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use rusqlite::{params, Connection};
     use std::fs;
     use tempfile::TempDir;
+
+    #[test]
+    fn reads_only_the_persisted_recordings_owned_by_the_requested_child() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path().join("audio");
+        fs::create_dir_all(root.join("child-A")).unwrap();
+        fs::create_dir_all(root.join("child-B")).unwrap();
+        let audio = root.join("child-A/note.webm");
+        fs::write(&audio, b"recorded audio bytes").unwrap();
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE journal_entries (entryId TEXT, childId TEXT, voicePath TEXT);",
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO journal_entries VALUES (?1, ?2, ?3)",
+            params!["note", "child-A", audio.to_str().unwrap()],
+        )
+        .unwrap();
+        let result = read_voice_audio_at(&root, &conn, "child-A", "note").unwrap();
+        assert_eq!(result.mime_type, "audio/webm");
+        assert_eq!(
+            STANDARD.decode(result.audio_base64).unwrap(),
+            b"recorded audio bytes"
+        );
+        assert!(read_voice_audio_at(&root, &conn, "child-B", "note").is_err());
+        let outside = tmp.path().join("outside.webm");
+        fs::write(&outside, b"outside").unwrap();
+        conn.execute(
+            "UPDATE journal_entries SET voicePath = ?1",
+            [outside.to_str().unwrap()],
+        )
+        .unwrap();
+        assert!(read_voice_audio_at(&root, &conn, "child-A", "note").is_err());
+        let other_child = root.join("child-B/other.webm");
+        fs::write(&other_child, b"other child").unwrap();
+        conn.execute(
+            "UPDATE journal_entries SET voicePath = ?1",
+            [other_child.to_str().unwrap()],
+        )
+        .unwrap();
+        assert!(read_voice_audio_at(&root, &conn, "child-A", "note").is_err());
+        conn.execute(
+            "UPDATE journal_entries SET voicePath = ?1",
+            [audio.to_str().unwrap()],
+        )
+        .unwrap();
+        fs::remove_file(&audio).unwrap();
+        assert!(read_voice_audio_at(&root, &conn, "child-A", "note").is_err());
+    }
 
     #[test]
     fn rejects_unsupported_mime_types() {

@@ -139,18 +139,22 @@ describe('ParentOS Web storage backend', () => {
       recorderProfiles: null,
       now: '2026-11-20T01:00:01.000Z',
     });
-    await controller.executor.invoke('insert_journal_entry_with_tags', {
+    const audioBase64 = btoa('journal recording bytes');
+    const { path: voicePath } = await controller.executor.invoke<{ path: string }>('save_journal_voice_audio', {
+      childId: 'child-1', entryId: 'recording-1', mimeType: 'audio/webm;codecs=opus', audioBase64,
+    });
+    const journalEntry = {
       entryId: 'entry-1',
       childId: 'child-1',
-      contentType: 'text',
+      contentType: 'mixed',
       textContent: '今天小安自己把三块积木叠在一起并笑着拍手。',
-      voicePath: null,
+      voicePath,
       photoPaths: null,
       recordedAt: '2026-11-20T01:05:00.000Z',
       ageMonths: 30,
       observationMode: 'free',
-      dimensionId: null,
-      selectedTags: '["fine_motor"]',
+      dimensionId: 'PO-OBS-CONC-001',
+      selectedTags: '["深度专注","反复操作"]',
       guidedAnswers: null,
       observationDuration: null,
       keepsake: 0,
@@ -158,9 +162,10 @@ describe('ParentOS Web storage backend', () => {
       keepsakeReason: null,
       moodTag: 'happy',
       recorderId: null,
-      aiTags: [{ tagId: 'tag-1', domain: 'motor', tag: '积木搭建', source: 'user', confidence: null }],
+      aiTags: [{ tagId: 'tag-1', domain: 'observation', tag: '深度专注', source: 'ai', confidence: null }],
       now: '2026-11-20T01:05:00.000Z',
-    });
+    };
+    await controller.executor.invoke('insert_journal_entry_with_tags', journalEntry);
 
     expect(files.has('parentos/db/state-v1.json')).toBe(true);
 
@@ -189,10 +194,25 @@ describe('ParentOS Web storage backend', () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]?.textContent).toBe('今天小安自己把三块积木叠在一起并笑着拍手。');
 
-    const tags = await reconnected.executor.invoke<Array<{ tag: string }>>('get_journal_tags', {
-      entryId: 'entry-1',
-    });
-    expect(tags.map((item) => item.tag)).toEqual(['积木搭建']);
+    const readTags = () => reconnected.executor.invoke<Array<{ tag: string }>>('get_journal_tags', { entryId: 'entry-1' });
+    const tags = await readTags();
+    expect(tags.map((item) => item.tag)).toEqual(['深度专注']);
+    const update = (fields: Partial<typeof journalEntry>) =>
+      reconnected.executor.invoke('update_journal_entry_with_tags', { ...journalEntry, ...fields });
+    await update({ aiTags: [] });
+    expect(await readTags()).toEqual(tags);
+    await update({});
+    expect(await readTags()).toEqual(tags);
+    await expect(update({ selectedTags: '["反复操作"]' })).rejects.toThrow(/confirmed selectedTags/u);
+    expect(await readTags()).toEqual(tags);
+    await update({ aiTags: [], selectedTags: '["反复操作"]' });
+    expect(await readTags()).toEqual([]);
+
+    const readAudio = (childId: string) => reconnected.executor.invoke('read_journal_voice_audio', { childId, entryId: 'entry-1' });
+    await expect(readAudio('child-1')).resolves.toEqual({ audioBase64, mimeType: 'audio/webm;codecs=opus' });
+    await expect(readAudio('child-2')).rejects.toThrow();
+    await reconnected.executor.invoke('delete_journal_voice_audio', { path: voicePath });
+    await expect(readAudio('child-1')).rejects.toThrow();
   });
 
   it('cascades child deletion across records and media assets', async () => {

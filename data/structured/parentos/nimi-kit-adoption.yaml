@@ -12,6 +12,16 @@ app_entry:
   bootstrap: src/shell/renderer/main.tsx
   theme_provider: src/shell/renderer/main.tsx
 modules: &parentos_nimi_kit_adoption_entries
+  - id: parentos.app_shell.app_date_time_field
+    app: parentos
+    module: src/shell/renderer/app-shell/app-date-time-field.tsx
+    families: [ field ]
+    testid_required: false
+    exception_policy: none
+    source_rule: P-DESIGN-020
+    scheme_support: [ light, dark ]
+    default_scheme: light
+    accent_pack: nimi-accent
   - id: parentos.app_shell.app_select
     app: parentos
     module: src/shell/renderer/app-shell/app-select.tsx

@@ -1,7 +1,7 @@
 import './reports-workspace.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParentOSPageWorkAllowed } from '../../app-shell/app-navigation.js';
-import { Button, DatePicker, NimiText, nimiToast, Surface } from '@nimiplatform/kit/ui';
+import { Button, DatePicker, NimiText, nimiToast, SelectField, Surface } from '@nimiplatform/kit/ui';
 import { ChevronDown } from 'lucide-react';
 import { computeAgeMonthsAt, formatAge, useAppStore, type ChildProfile } from '../../app-shell/app-store.js';
 import { getGrowthReports, insertGrowthReport, updateGrowthReportContent } from '../../bridge/sqlite-bridge.js';
@@ -462,12 +462,17 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
             </div>
             <label className="report-mobile-picker">
               <span>{i18nText('Reports.workspace.choosePeriod')}</span>
-              <select value={selectedReport?.reportId ?? ''} onChange={(event) => setSelectedReportId(event.target.value)}>
-                {!latestReport && <option value="">{i18nText('Reports.workspace.accumulating')}</option>}
-                {reports.map((report) => <option key={report.reportId} value={report.reportId}>
-                  {report.periodStart.slice(0, 10)} — {report.periodEnd.slice(0, 10)} · {reportBadgeLabel(parseReportContent(report.content))}
-                </option>)}
-              </select>
+              <SelectField
+                value={selectedReport?.reportId ?? ''}
+                disabled={reports.length === 0}
+                onValueChange={setSelectedReportId}
+                aria-label={i18nText('Reports.workspace.choosePeriod')}
+                placeholder={i18nText('Reports.workspace.accumulating')}
+                options={reports.map((report) => ({
+                  value: report.reportId,
+                  label: `${report.periodStart.slice(0, 10)} — ${report.periodEnd.slice(0, 10)} · ${reportBadgeLabel(parseReportContent(report.content))}`,
+                }))}
+              />
             </label>
             <nav className="report-library-list" aria-label={i18nText('Reports.workspace.choosePeriod')}>
               {reports.map((report, index) => {

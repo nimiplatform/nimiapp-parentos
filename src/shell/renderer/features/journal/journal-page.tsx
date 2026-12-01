@@ -3,7 +3,6 @@ import { NimiText } from '@nimiplatform/kit/ui';
 import { useParentOSNavigation } from '../../app-shell/app-navigation.js';
 import { useParentOSPosition } from '../../app-shell/app-navigation.js';
 import type { ParentOSLeaveGuard } from '../../app-shell/navigation-owner.js';
-import { Button, Dialog, DialogContent, DialogTitle, DialogDescription } from '@nimiplatform/kit/ui';
 import { useAppStore, computeAgeMonths } from '../../app-shell/app-store.js';
 import { OBSERVATION_DIMENSIONS } from '../../knowledge-base/index.js';
 import { getActiveDimensions } from '../../engine/observation-matcher.js';
@@ -52,7 +51,7 @@ import {
   type JournalLocalDraftRecord,
   writeJournalLocalDraft,
 } from './journal-page-local-draft.js';
-import { DeleteJournalEntryModal, KeepsakePromptModal } from './journal-page-overlays.js';
+import { DeleteJournalEntryModal, KeepsakePromptModal, LeaveJournalModal } from './journal-page-overlays.js';
 import { createJournalPersistenceActions } from './journal-page-persistence-actions.js';
 import { i18nText } from '../../i18n/index.js';
 
@@ -629,15 +628,11 @@ export default function JournalPage() {
 
   return (
     <div className="hide-scrollbar mx-auto min-h-full max-w-3xl px-6 pb-6 pt-12">
-      <Dialog open={leaveQuestion !== null} onOpenChange={open => { if (!open) leaveQuestion?.('cancel'); }}><DialogContent onClose={() => leaveQuestion?.('cancel')}>
-        <DialogTitle>{i18nText('Journal.leave.title')}</DialogTitle>
-        <DialogDescription>{i18nText('Journal.leave.description')}</DialogDescription>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button tone="secondary" onClick={() => leaveQuestion?.('cancel')}>{i18nText('Journal.leave.cancel')}</Button>
-          <Button tone="secondary" onClick={() => leaveQuestion?.('discard')}>{i18nText('Journal.leave.discard')}</Button>
-          <Button disabled={!canSaveText && !canSaveVoice} onClick={() => leaveQuestion?.('save')}>{i18nText('Journal.leave.save')}</Button>
-        </div>
-      </DialogContent></Dialog>
+      <LeaveJournalModal
+        open={leaveQuestion !== null}
+        canSave={canSaveText || canSaveVoice}
+        onAnswer={(answer) => leaveQuestion?.(answer)}
+      />
       <JournalPageCapture
         childPronoun={i18nText(child.gender === 'female' ? 'Common.pronoun.female' : 'Common.pronoun.male')}
         guidedContext={guidedContext}
@@ -654,6 +649,12 @@ export default function JournalPage() {
         restorableDraft={restorableDraft}
         editingEntry={editingEntry}
         editingEntryLabel={editingEntryLabel}
+        savedTagOptions={editingEntry && editingEntry.dimensionId === selectedDimension
+          ? parseSelectedTags(editingEntry.selectedTags) : []}
+        selectedTags={selectedTags}
+        onToggleSavedTag={(tag) => setSelectedTags((current) => current.includes(tag)
+          ? current.filter((item) => item !== tag)
+          : [...current, tag])}
         onDiscardLocalDraft={discardLocalDraft}
         onRestoreLocalDraft={restoreLocalDraft}
         onResetComposer={resetComposer}
@@ -772,7 +773,7 @@ export default function JournalPage() {
           selectedTags={selectedTags}
           dimensions={activeDimensions}
           draftTextForTagging={draftTextForTagging}
-          onConfirm={(aiTags) => { setShowSaveModal(false); void handleSubmit(aiTags); }}
+          onConfirm={(selection) => { setShowSaveModal(false); void handleSubmit(selection); }}
           onCancel={() => setShowSaveModal(false)}
         />
       )}

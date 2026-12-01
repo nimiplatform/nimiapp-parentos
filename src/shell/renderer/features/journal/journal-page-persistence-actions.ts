@@ -6,7 +6,6 @@ import {
   updateJournalEntryWithTags,
   updateJournalKeepsake,
   type JournalEntryRow,
-  type JournalTagInsertRow,
 } from '../../bridge/sqlite-bridge.js';
 import { deleteJournalVoiceAudio, saveJournalVoiceAudio } from '../../bridge/journal-audio-bridge.js';
 import { deleteJournalPhoto, saveJournalPhoto } from '../../bridge/journal-photo-bridge.js';
@@ -16,6 +15,7 @@ import {
   type VoiceRecordingSession,
 } from './voice-observation-recorder.js';
 import { transcribeVoiceObservation } from './voice-observation-runtime.js';
+import { SilentVoiceRecordingError } from './voice-observation-audio.js';
 import { resolveVoiceObservationPayload } from './voice-observation.js';
 import { resolveJournalContentType } from './journal-content-type.js';
 import {
@@ -26,6 +26,7 @@ import {
   type KeepsakeReason,
   type PhotoDraft,
   type VoiceDraft,
+  type ConfirmedJournalSelection,
 } from './journal-page-helpers.js';
 import { catchLog } from '../../infra/telemetry/catch-log.js';
 import { REMINDER_RULES } from '../../knowledge-base/index.js';
@@ -122,6 +123,7 @@ export function createJournalPersistenceActions(input: {
     }
   };
 
+  // @nimi-authority: rule.parentos.jour.r010
   const saveJournalEntry = async (payload: {
     entryId: string;
     contentType: string;
@@ -130,7 +132,7 @@ export function createJournalPersistenceActions(input: {
     photoPaths: string | null;
     recordedAt: string;
     now: string;
-    aiTags: JournalTagInsertRow[];
+    selection: ConfirmedJournalSelection;
   }) => {
     const params = {
       entryId: payload.entryId,
@@ -142,8 +144,8 @@ export function createJournalPersistenceActions(input: {
       recordedAt: payload.recordedAt,
       ageMonths: input.ageMonths,
       observationMode: input.activeMode,
-      dimensionId: input.selectedDimension,
-      selectedTags: input.selectedTags.length > 0 ? JSON.stringify(input.selectedTags) : null,
+      dimensionId: payload.selection.dimensionId,
+      selectedTags: payload.selection.tags.length > 0 ? JSON.stringify(payload.selection.tags) : null,
       guidedAnswers: input.subjectiveNotes.trim()
         ? JSON.stringify({ _subjective: input.subjectiveNotes.trim() })
         : null,
@@ -153,7 +155,7 @@ export function createJournalPersistenceActions(input: {
       recorderId: input.selectedRecorderId,
       keepsakeTitle: input.keepsake ? input.keepsakeTitle.trim() || null : null,
       keepsakeReason: input.keepsake ? input.keepsakeReason : null,
-      aiTags: payload.aiTags,
+      aiTags: payload.selection.aiTags,
       now: payload.now,
     };
     if (input.editingEntryId) {
@@ -269,7 +271,9 @@ export function createJournalPersistenceActions(input: {
     }
   };
 
-  const handleSubmit = async (aiTags?: JournalTagInsertRow[]): Promise<boolean> => {
+  const handleSubmit = async (selection: ConfirmedJournalSelection = {
+    dimensionId: input.selectedDimension, tags: input.selectedTags, aiTags: [],
+  }): Promise<boolean> => {
     const now = isoNow();
     input.setSubmitError(null);
     input.setSaving(true);
@@ -308,7 +312,7 @@ export function createJournalPersistenceActions(input: {
             photoPaths: mergedPhotoPaths,
             recordedAt,
             now,
-            aiTags: aiTags ?? [],
+            selection,
           });
         } else {
           if (!input.voiceDraft.blob || !input.voiceDraft.mimeType || input.voiceDraft.status === 'recording' || input.voiceDraft.status === 'transcribing') {
@@ -320,7 +324,8 @@ export function createJournalPersistenceActions(input: {
             const audioBase64 = await blobToBase64(input.voiceDraft.blob);
             const savedAudio = await saveJournalVoiceAudio({
               childId: input.childId,
-              entryId,
+              // A replacement must use a fresh file until the entry update commits.
+              entryId: preservedVoicePath ? ulid() : entryId,
               mimeType: input.voiceDraft.mimeType,
               audioBase64,
             });
@@ -341,13 +346,16 @@ export function createJournalPersistenceActions(input: {
               photoPaths: mergedPhotoPaths,
               recordedAt,
               now,
-              aiTags: aiTags ?? [],
+              selection,
             });
           } catch (error) {
             if (savedVoicePath) {
               await deleteJournalVoiceAudio(savedVoicePath).catch(catchLog('journal', 'action:rollback-delete-voice-failed', 'warn'));
             }
             throw error;
+          }
+          if (preservedVoicePath) {
+            await deleteJournalVoiceAudio(preservedVoicePath).catch(catchLog('journal', 'action:cleanup-delete-voice-failed', 'warn'));
           }
         }
       } catch (error) {
@@ -374,7 +382,7 @@ export function createJournalPersistenceActions(input: {
         }).catch(catchLog('journal', 'action:complete-reminder-after-journal-failed', 'warn'));
         input.clearReminderContext();
       }
-      const savedDimensionId = input.selectedDimension;
+      const savedDimensionId = selection.dimensionId;
       if (!input.editingEntryId) {
         input.skipLocalDraftPersistRef.current = true;
         clearJournalLocalDraft(input.childId);
@@ -483,28 +491,31 @@ export function createJournalPersistenceActions(input: {
   };
 
   const handleTranscribe = async () => {
-    if (!input.voiceDraft.blob || !input.voiceDraft.mimeType) {
+    const { blob, mimeType } = input.voiceDraft;
+    if (!blob || !mimeType) {
       return;
     }
     input.setSubmitError(null);
     input.setVoiceDraft((current) => ({ ...current, status: 'transcribing', error: null }));
     try {
       const result = await transcribeVoiceObservation({
-        audioBlob: input.voiceDraft.blob,
-        mimeType: input.voiceDraft.mimeType,
+        audioBlob: blob,
+        mimeType,
       });
-      input.setVoiceDraft((current) => ({
+      input.setVoiceDraft((current) => current.blob !== blob ? current : ({
         ...current,
         status: 'transcribed',
         transcript: result.transcript,
         error: null,
       }));
-    } catch {
-      input.setVoiceDraft((current) => ({
+    } catch (error) {
+      input.setVoiceDraft((current) => current.blob !== blob ? current : ({
         ...current,
         status: 'transcription-failed',
         transcript: '',
-        error: i18nText('Journal.error.transcriptionFailed'),
+        error: i18nText(error instanceof SilentVoiceRecordingError
+          ? 'Journal.error.recordingSilent'
+          : 'Journal.error.transcriptionFailed'),
       }));
     }
   };

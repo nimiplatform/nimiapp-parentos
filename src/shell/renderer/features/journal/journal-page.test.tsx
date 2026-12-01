@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ParentOSDestination } from '../../app-shell/navigation-destinations.js';
 import { NavigationProbe, TestNavigation } from '../../testing/navigation.js';
 import { useParentOSNavigation } from '../../app-shell/app-navigation.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import JournalPage from './journal-page.js';
 import { useAppStore } from '../../app-shell/app-store.js';
+import { deleteJournalVoiceAudio, saveJournalVoiceAudio } from '../../bridge/journal-audio-bridge.js';
+import { startVoiceRecording } from './voice-observation-recorder.js';
+import { transcribeVoiceObservation } from './voice-observation-runtime.js';
+import { SilentVoiceRecordingError } from './voice-observation-audio.js';
 
 const {
   getJournalEntriesMock,
@@ -45,6 +49,8 @@ vi.mock('../../bridge/journal-photo-bridge.js', () => ({
   saveJournalPhoto: vi.fn().mockResolvedValue({ path: 'C:/photos/journal-1.jpg' }),
   deleteJournalPhoto: vi.fn().mockResolvedValue(undefined),
 }));
+
+vi.mock('../../bridge/media-src.js', () => ({ toMediaSrc: (path: string) => path }));
 
 vi.mock('../../engine/observation-matcher.js', () => ({
   getActiveDimensions: (dimensions: unknown) => dimensions,
@@ -260,6 +266,32 @@ describe('JournalPage', () => {
     vi.clearAllMocks();
   });
 
+  it('explains silent input without replacing the recording or inventing a transcript', async () => {
+    vi.mocked(startVoiceRecording).mockResolvedValueOnce({
+      stop: vi.fn().mockResolvedValue({
+        blob: new Blob(['silent-recording'], { type: 'audio/webm' }),
+        mimeType: 'audio/webm',
+        previewUrl: 'blob:silent-recording',
+        levelSamples: [0, 0],
+        durationMs: 1000,
+      }),
+      cancel: vi.fn(),
+      getLevel: () => 0,
+      getDurationMs: () => 1000,
+    });
+    vi.mocked(transcribeVoiceObservation).mockRejectedValueOnce(new SilentVoiceRecordingError());
+    renderPage();
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: '语音记事' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '开始语音记录' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '完成' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '转为文字' })); });
+    expect(await screen.findByText(/这段录音没有检测到声音/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '播放' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '保存' }).hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByPlaceholderText('转写结果可以在这里继续修改...')).toBeNull();
+    expect(insertJournalEntryWithTagsMock).not.toHaveBeenCalled();
+  });
+
   it('renders the current journal composer shell', async () => {
     renderPage();
 
@@ -468,6 +500,70 @@ describe('JournalPage', () => {
     });
   });
 
+  it('persists confirmed AI tags on the entry and shows them after reloading', async () => {
+    const text = '她刚刚主动把玩具递给了朋友，并且耐心等待对方回应。';
+    insertJournalEntryWithTagsMock.mockImplementationOnce(async (payload) => {
+      getJournalEntriesMock.mockResolvedValue([createJournalEntry(payload)]);
+    });
+    const view = renderPage();
+    fireEvent.change(getComposerTextarea(), { target: { value: text } });
+    fireEvent.click(screen.getByRole('button', { name: /^保存$/ }));
+    const dialog = await screen.findByRole('dialog', { name: '保存随记' });
+    await within(dialog).findByRole('button', { name: 'Shared toys', pressed: true });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^保存$/ }));
+    await waitFor(() => expect(insertJournalEntryWithTagsMock).toHaveBeenCalledWith(expect.objectContaining({
+      textContent: text, dimensionId: 'PO-OBS-SOCL-001', selectedTags: '["Shared toys"]',
+      aiTags: [expect.objectContaining({ domain: 'observation', source: 'ai', tag: 'Shared toys' })],
+    })));
+    view.unmount();
+    renderPage();
+    expect(await screen.findByText('Shared toys', { selector: 'span' })).toBeTruthy();
+    expect(screen.getByText(/观察 · Social interaction/)).toBeTruthy();
+  });
+
+  it('does not persist a deselected AI tag or its inferred dimension', async () => {
+    renderPage();
+    fireEvent.change(getComposerTextarea(), { target: { value: '她刚刚主动把玩具递给了朋友。' } });
+    fireEvent.click(screen.getByRole('button', { name: /^保存$/ }));
+    const dialog = await screen.findByRole('dialog', { name: '保存随记' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Shared toys', pressed: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /^保存$/ }));
+    await waitFor(() => expect(insertJournalEntryWithTagsMock).toHaveBeenCalledWith(expect.objectContaining({
+      dimensionId: null, selectedTags: null, aiTags: [],
+    })));
+  });
+
+  it('distinguishes a failed request from no match and allows retry', async () => {
+    suggestJournalTagsMock.mockRejectedValueOnce(new Error('Invalid tag response')).mockResolvedValueOnce({ dimensionId: null, tags: [] });
+    renderPage();
+    fireEvent.change(getComposerTextarea(), { target: { value: '这是一条普通的日常记录，没有观察孩子的行为。' } });
+    fireEvent.click(screen.getByRole('button', { name: /^保存$/ }));
+    const dialog = await screen.findByRole('dialog', { name: '保存随记' });
+    await within(dialog).findByText('成长关键词识别失败，可重试或直接保存随记');
+    expect(within(dialog).queryByText('未匹配到合适的成长标签，可直接保存随记')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: '重试' }));
+    await within(dialog).findByText('未匹配到合适的成长标签，可直接保存随记');
+    expect(within(dialog).queryByText('成长关键词识别失败，可重试或直接保存随记')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: /^保存$/ }));
+    await waitFor(() => expect(insertJournalEntryWithTagsMock).toHaveBeenCalledWith(expect.objectContaining({ selectedTags: null, aiTags: [] })));
+  });
+
+  it('aborts skipped analysis and never backfills its late response', async () => {
+    let finish!: (value: { dimensionId: string; tags: string[] }) => void;
+    suggestJournalTagsMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    renderPage();
+    fireEvent.change(getComposerTextarea(), { target: { value: '她刚刚主动把玩具递给了朋友。' } });
+    fireEvent.click(screen.getByRole('button', { name: /^保存$/ }));
+    const dialog = await screen.findByRole('dialog', { name: '保存随记' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: '保存（跳过 AI 分析）' }));
+    await waitFor(() => expect(insertJournalEntryWithTagsMock).toHaveBeenCalledTimes(1));
+    expect(suggestJournalTagsMock.mock.calls[0]?.[0].signal.aborted).toBe(true);
+    await act(async () => { finish({ dimensionId: 'PO-OBS-SOCL-001', tags: ['Shared toys'] }); });
+    expect(insertJournalEntryWithTagsMock).toHaveBeenCalledTimes(1);
+    expect(updateJournalEntryWithTagsMock).not.toHaveBeenCalled();
+    expect(insertJournalEntryWithTagsMock).toHaveBeenCalledWith(expect.objectContaining({ selectedTags: null, aiTags: [] }));
+  });
+
   it('does not persist or restore journal draft bodies in localStorage', async () => {
     vi.useFakeTimers();
     const view = renderPage();
@@ -499,14 +595,14 @@ describe('JournalPage', () => {
     renderPageWithLeaveControls();
     fireEvent.change(getComposerTextarea(), { target: { value: '尚未保存的新随记。' } });
     fireEvent.click(screen.getByRole('button', { name: 'Leave journal' }));
-    await screen.findByRole('dialog', { name: '保存这次编辑？' });
+    await screen.findByRole('dialog', { name: '把这段成长留下来？' });
     expect(insertJournalEntryWithTagsMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((getComposerTextarea() as HTMLTextAreaElement).value).toBe('尚未保存的新随记。');
     expect(screen.getByTestId('navigation-probe').textContent).toContain('/journal');
     fireEvent.click(await screen.findByRole('button', { name: 'Leave journal' }));
-    await screen.findByRole('dialog', { name: '保存这次编辑？' });
+    await screen.findByRole('dialog', { name: '把这段成长留下来？' });
     fireEvent.click(screen.getByRole('button', { name: '放弃修改' }));
     await waitFor(() => expect(screen.getByTestId('navigation-probe').textContent).toContain('/timeline'));
     expect(insertJournalEntryWithTagsMock).not.toHaveBeenCalled();
@@ -519,7 +615,7 @@ describe('JournalPage', () => {
     renderPageWithLeaveControls();
     fireEvent.change(getComposerTextarea(), { target: { value: '明确保存后再离开。' } });
     fireEvent.click(screen.getByRole('button', { name: 'Leave journal' }));
-    await screen.findByRole('dialog', { name: '保存这次编辑？' });
+    await screen.findByRole('dialog', { name: '把这段成长留下来？' });
     fireEvent.click(screen.getByRole('button', { name: '保存并离开' }));
     await waitFor(() => expect(insertJournalEntryWithTagsMock).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId('navigation-probe').textContent).toContain('/journal');
@@ -534,13 +630,13 @@ describe('JournalPage', () => {
     renderPageWithLeaveControls();
     fireEvent.change(getComposerTextarea(), { target: { value: '属于第一个孩子的草稿。' } });
     fireEvent.click(screen.getByRole('button', { name: 'Switch child' }));
-    await screen.findByRole('dialog', { name: '保存这次编辑？' });
+    await screen.findByRole('dialog', { name: '把这段成长留下来？' });
     fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(useAppStore.getState().activeChildId).toBe('child-1');
     insertJournalEntryWithTagsMock.mockRejectedValueOnce(new Error('SQLite write failed'));
     fireEvent.click(await screen.findByRole('button', { name: 'Switch child' }));
-    await screen.findByRole('dialog', { name: '保存这次编辑？' });
+    await screen.findByRole('dialog', { name: '把这段成长留下来？' });
     fireEvent.click(screen.getByRole('button', { name: '保存并离开' }));
     await screen.findByText('未能保存这条随记，请保留当前内容并重试。');
     expect(useAppStore.getState().activeChildId).toBe('child-1');
@@ -631,7 +727,11 @@ describe('JournalPage', () => {
   });
 
   it('loads an entry into the composer when editing and saves updates in place', async () => {
-    getJournalEntriesMock.mockResolvedValue([createJournalEntry()]);
+    getJournalEntriesMock.mockResolvedValue([createJournalEntry({
+      contentType: 'mixed',
+      voicePath: 'C:/voice/original.webm',
+      selectedTags: JSON.stringify(['Shared toys', 'Asked for help']),
+    })]);
 
     renderPage();
 
@@ -645,6 +745,7 @@ describe('JournalPage', () => {
     await waitFor(() => {
       expect(screen.getByText(/正在编辑 2026-04-05 09:48 的记录/i)).toBeTruthy();
       expect(screen.getByRole('button', { name: /保存修改/i })).toBeTruthy();
+      expect(screen.getAllByLabelText('录音回听')).toHaveLength(2);
     });
 
     await waitFor(() => {
@@ -654,6 +755,9 @@ describe('JournalPage', () => {
     fireEvent.change(getComposerTextarea(), {
       target: { value: '更新后的随手记内容。' },
     });
+    const removedTag = screen.getByRole('button', { name: 'Asked for help', pressed: true });
+    fireEvent.click(removedTag);
+    expect(removedTag.getAttribute('aria-pressed')).toBe('false');
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /保存修改/i }));
@@ -667,9 +771,45 @@ describe('JournalPage', () => {
       entryId: 'entry-1',
       childId: 'child-1',
       textContent: '更新后的随手记内容。',
+      contentType: 'mixed',
+      voicePath: 'C:/voice/original.webm',
+      selectedTags: JSON.stringify(['Shared toys']),
       recorderId: 'rec-1',
       observationMode: 'quick-capture',
     });
+  });
+
+  it('keeps the original recording through a failed replacement and cleans it up after retry', async () => {
+    const originalPath = 'C:/voice/entry-1.webm';
+    getJournalEntriesMock.mockResolvedValue([createJournalEntry({ voicePath: originalPath, contentType: 'mixed' })]);
+    vi.mocked(saveJournalVoiceAudio).mockImplementation(async ({ entryId }) => ({ path: `C:/voice/${entryId}.webm` }));
+    updateJournalEntryWithTagsMock.mockRejectedValueOnce(new Error('save failed'));
+    vi.mocked(startVoiceRecording).mockResolvedValueOnce({
+      stop: vi.fn().mockResolvedValue({
+        blob: new Blob(['new recording'], { type: 'audio/webm' }), mimeType: 'audio/webm',
+        previewUrl: 'blob:new-recording', levelSamples: [], durationMs: 1000,
+      }),
+      cancel: vi.fn(), getLevel: () => 0, getDurationMs: () => 1000,
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '更多操作' }));
+    fireEvent.click(screen.getByText('编辑'));
+    fireEvent.click(screen.getByRole('button', { name: '语音记事' }));
+    fireEvent.click(screen.getByRole('button', { name: '开始语音记录' }));
+    fireEvent.click(await screen.findByRole('button', { name: '完成' }));
+    fireEvent.click(await screen.findByRole('button', { name: '保存修改' }));
+
+    await screen.findByText('未能保存这条随记，请保留当前内容并重试。');
+    const failedPath = updateJournalEntryWithTagsMock.mock.calls[0]?.[0].voicePath;
+    expect(failedPath).toBeTruthy();
+    expect(failedPath).not.toBe(originalPath);
+    expect(vi.mocked(deleteJournalVoiceAudio).mock.calls).toEqual([[failedPath]]);
+
+    fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+    await waitFor(() => expect(deleteJournalVoiceAudio).toHaveBeenCalledWith(originalPath));
+    const replacement = updateJournalEntryWithTagsMock.mock.calls[1]?.[0];
+    expect(replacement.entryId).toBe('entry-1');
+    expect([originalPath, failedPath]).not.toContain(replacement.voicePath);
   });
 
   it('opens a lightweight keepsake prompt after toggling an existing entry into keepsake', async () => {

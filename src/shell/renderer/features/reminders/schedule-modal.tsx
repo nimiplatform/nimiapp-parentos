@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Button, IconButton, OverlayShell, TextField } from '@nimiplatform/kit/ui';
+import { Button, DatePicker, IconButton, OverlayShell } from '@nimiplatform/kit/ui';
 import { i18nText } from '../../i18n/index.js';
+import { datePickerLabels } from '../../app-shell/app-date-picker-labels.js';
 
 interface ScheduleModalProps {
   ruleTitle: string;
@@ -42,14 +43,17 @@ export function ScheduleModal({ ruleTitle, suggestedDate, minDate, onConfirm, on
     >
       <p className="mb-1 text-[14px] text-[var(--nimi-text-primary)]">{ruleTitle}</p>
       <p className="mb-4 text-[13px] leading-relaxed text-[var(--nimi-text-muted)]">{i18nText('Reminders.schedule.description')}</p>
-      <TextField
-        type="date"
-        min={minDate}
+      <label htmlFor="reminder-schedule-date" className="sr-only">{i18nText('Reminders.schedule.title')}</label>
+      <DatePicker
+        id="reminder-schedule-date"
+        labels={datePickerLabels()}
+        contentLayer="dialog"
+        minDate={minDate}
+        maxDate="2100-12-31"
         value={date}
-        onChange={(event) => setDate(event.target.value)}
-        aria-label={i18nText('Reminders.schedule.title')}
-        inputClassName="text-[14px]"
+        onValueChange={setDate}
       />
+      {!valid && <p role="alert" className="mt-2 text-[13px] text-[var(--nimi-status-danger)]">{i18nText('DateTime.onOrAfter', { date: minDate })}</p>}
     </OverlayShell>
   );
 }

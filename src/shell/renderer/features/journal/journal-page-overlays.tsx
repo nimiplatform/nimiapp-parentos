@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Button, DialogTitle, IconButton, OverlayShell, StatusBadge, Surface, TextField, cn } from '@nimiplatform/kit/ui';
+import { BookOpen } from 'lucide-react';
 import type { JournalEntryRow } from '../../bridge/sqlite-bridge.js';
 import {
   EMOJI_CATEGORIES,
@@ -93,6 +94,71 @@ export function EmojiPickerPortal({
         </div>
       </Surface>
     </div>
+  );
+}
+
+export function LeaveJournalModal({
+  open,
+  canSave,
+  onAnswer,
+}: {
+  open: boolean;
+  canSave: boolean;
+  onAnswer: (answer: 'save' | 'discard' | 'cancel') => void;
+}) {
+  return (
+    <OverlayShell
+      open={open}
+      kind="dialog"
+      onClose={() => onAnswer('cancel')}
+      panelClassName="w-full max-w-[400px] overflow-hidden parentos-radius-xl"
+      contentClassName="!px-6 !pb-6 !pt-7"
+    >
+      <DialogTitle className="sr-only">{i18nText('Journal.leave.title')}</DialogTitle>
+      <div className="flex flex-col items-center text-center">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-[18px] border border-[color-mix(in_srgb,var(--nimi-action-primary-bg)_16%,transparent)] bg-[color-mix(in_srgb,var(--nimi-action-primary-bg)_12%,var(--nimi-surface-card))] text-[var(--nimi-action-primary-bg)]">
+          <BookOpen size={23} strokeWidth={1.7} aria-hidden="true" />
+        </div>
+        <h3 aria-hidden="true" className="font-serif text-[22px] font-semibold leading-snug tracking-[-0.02em] text-[var(--nimi-text-primary)]">
+          {i18nText('Journal.leave.title')}
+        </h3>
+        <p className="mt-2 max-w-[300px] text-[13px] leading-6 text-[var(--nimi-text-muted)]">
+          {i18nText('Journal.leave.description')}
+        </p>
+      </div>
+      <div className="mt-6 space-y-2.5">
+        <Button
+          type="button"
+          size="lg"
+          fullWidth
+          disabled={!canSave}
+          onClick={() => onAnswer('save')}
+          className="parentos-radius-full"
+        >
+          {i18nText('Journal.leave.save')}
+        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            type="button"
+            tone="ghost"
+            fullWidth
+            onClick={() => onAnswer('cancel')}
+            className="parentos-radius-full text-[var(--nimi-text-secondary)]"
+          >
+            {i18nText('Journal.leave.cancel')}
+          </Button>
+          <Button
+            type="button"
+            tone="ghost"
+            fullWidth
+            onClick={() => onAnswer('discard')}
+            className="parentos-radius-full text-[var(--nimi-status-danger)] hover:bg-[color-mix(in_srgb,var(--nimi-status-danger)_8%,transparent)]"
+          >
+            {i18nText('Journal.leave.discard')}
+          </Button>
+        </div>
+      </div>
+    </OverlayShell>
   );
 }
 

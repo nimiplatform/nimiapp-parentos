@@ -6,6 +6,25 @@
     "loading": "加载中...",
     "logoAlt": "ParentOS 标志"
   },
+  "DateTime": {
+    "picker": {
+      "panelTitle": "日期",
+      "yearHeader": "年",
+      "monthHeader": "月",
+      "dayHeader": "日",
+      "yearWheelAriaLabel": "年份",
+      "monthWheelAriaLabel": "月份",
+      "dayWheelAriaLabel": "日期",
+      "todayButton": "今天",
+      "clearButton": "清除",
+      "confirmButton": "确定",
+      "clearValueAriaLabel": "清除日期"
+    },
+    "recurrenceUnit": "重复周期单位",
+    "hour": "小时",
+    "minute": "分钟",
+    "onOrAfter": "请选择 {{date}} 或之后的日期。"
+  },
   "Onboarding": {
     "title": {
       "line1": "科学陪伴每一步",
@@ -2004,6 +2023,7 @@
       "saveFailed": "未能保存这条随记，请保留当前内容并重试。",
       "recordingStartFailed": "无法启动录音，请确认麦克风权限。",
       "recordingFailed": "录音失败，请重试。",
+      "recordingSilent": "这段录音没有检测到声音。请检查麦克风是否静音或插好，删除这段录音后重新录制。",
       "transcriptionFailed": "转写失败，仍可保存语音记录。"
     },
     "focus": {
@@ -2302,6 +2322,13 @@
       "transcribed": "可以保存",
       "transcriptionFailed": "转写失败，仍可只保存语音"
     },
+    "voicePlayer": {
+      "play": "播放录音",
+      "loading": "正在读取录音…",
+      "label": "录音回听",
+      "failed": "无法播放这段录音，文件可能已丢失、损坏或暂时无法读取。",
+      "retry": "重新加载"
+    },
     "voiceCard": {
       "startAria": "开始语音记录",
       "startPrompt": "点击开始语音记录",
@@ -2316,7 +2343,7 @@
       "deleteRecording": "删除录音",
       "transcribing": "AI 正在转写...",
       "transcribe": "转为文字",
-      "transcribeUnavailable": "语音转写暂不可用，仍可保存语音记录。",
+      "transcribeUnavailable": "语音转写暂不可用，仍可保存录音。要转为文字，请在「设置 → AI 设置」检查「语音转写」模型。",
       "transcriptLabel": "转写结果（可编辑）",
       "transcriptPlaceholder": "转写结果可以在这里继续修改..."
     },
@@ -2341,7 +2368,6 @@
         "noKeepsakeBody": "遇到第一次、获奖、读完一本书或特别想留住的片刻时，可以把随记标记为珍藏。"
       },
       "entryCount": "{{count}} 条",
-      "voiceSavedFallback": "语音记录已保存",
       "observationDimension": "观察 · {{dimension}}",
       "contentType": {
         "mixed": "语音 + 文字",
@@ -2354,10 +2380,15 @@
       "analyzing": "AI 正在分析...",
       "analyzingKeywords": "AI 正在分析成长关键词...",
       "unavailable": "AI 成长关键词暂不可用",
-      "analysisUnavailable": "AI 分析暂不可用",
+      "analysisUnavailable": "成长关键词识别失败，可重试或直接保存随记",
+      "purpose": "为这条随记建议标签，可点击取消。确认后会随记录保存，供回顾和顾问参考。",
+      "invalidResponse": "AI 返回的标签格式或内容不符合要求，请重试。",
+      "incompleteResponse": "AI 未返回完整可用的标签结果，请重试。",
+      "inputTooLong": "文字过长，暂时无法识别标签。可直接保存原文，或缩短文字后重新识别。",
+      "noCandidates": "当前年龄没有可匹配的成长标签，可直接保存随记。",
       "retry": "重试",
       "dimension": "成长方向 · {{dimension}}",
-      "noKeywords": "AI 未识别到成长关键词",
+      "noKeywords": "未匹配到合适的成长标签，可直接保存随记",
       "textTooShort": "文字内容较短，跳过 AI 分析"
     },
     "photoBar": {
@@ -2448,8 +2479,8 @@
       }
     },
     "leave": {
-      "title": "保存这次编辑？",
-      "description": "离开前可以保存修改、放弃修改，或继续编辑。",
+      "title": "把这段成长留下来？",
+      "description": "这段随记还有未保存的修改。保存后会收进成长足迹，也可以返回继续记录。",
       "cancel": "继续编辑",
       "discard": "放弃修改",
       "save": "保存并离开"
@@ -4826,6 +4857,8 @@
     "title": "AI 分析",
     "regenerate": "重新生成",
     "generating": "生成中",
+    "update": "更新",
+    "updating": "更新中",
     "refresh": "刷新",
     "unavailable": {
       "notConfigured": "尚未配置 AI 模型，配置后即可查看智能分析",
@@ -4836,7 +4869,7 @@
     "openAISettings": "AI 设置",
     "retry": "重试",
     "safeFallback": "数据已记录，建议定期更新以获取更准确的分析。",
-    "truncatedSuffix": "（内容可能不完整，可点击小助手头像重新生成）",
+    "truncatedSuffix": "（内容可能不完整，可点击右上角「更新」重新生成）",
     "domain": {
       "overview": "综合发育",
       "growth": "生长发育",

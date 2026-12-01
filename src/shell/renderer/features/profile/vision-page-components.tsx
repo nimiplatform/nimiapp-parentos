@@ -1,4 +1,5 @@
 import { Button, cn, DatePicker, StatusBadge, Surface, TextField } from '@nimiplatform/kit/ui';
+import { datePickerLabels } from '../../app-shell/app-date-picker-labels.js';
 import {
   HealthRecordModalShell,
   ModalContent,
@@ -505,15 +506,17 @@ export function NextStepsEditor({
         {t('Profile.rich.vision.customNextDate')} <span className="font-normal normal-case lowercase text-[var(--nimi-field-placeholder)]">· {t('Profile.rich.vision.customNextDateHint')}</span>
       </div>
       <div className="flex items-center gap-2 mb-1">
-        <TextField
-          type="date"
-          value={customDate}
-          onChange={(event) => setCustomDate(event.target.value)}
-          max="2100-12-31"
-          aria-label={t('Profile.rich.vision.customNextDate')}
-          className="flex-1"
-          inputClassName="text-[13px] rounded-xl px-3 py-2"
-        />
+        <div className="flex-1">
+          <label htmlFor="vision-custom-next-date" className="sr-only">{t('Profile.rich.vision.customNextDate')}</label>
+          <DatePicker
+            id="vision-custom-next-date"
+            labels={datePickerLabels()}
+            value={customDate}
+            onValueChange={setCustomDate}
+            maxDate="2100-12-31"
+            size="sm"
+          />
+        </div>
         {customDate && (
           <button
             onClick={() => setCustomDate('')}

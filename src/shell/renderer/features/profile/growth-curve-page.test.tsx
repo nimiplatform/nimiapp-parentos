@@ -575,7 +575,9 @@ describe('GrowthCurvePage', () => {
     // Both rows visible under the "all" default.
     expect(document.querySelector('table tbody')!.querySelectorAll('tr').length).toBe(2);
 
-    fireEvent.change(screen.getByLabelText('时间范围筛选'), { target: { value: '3m' } });
+    Element.prototype.scrollIntoView = vi.fn();
+    fireEvent.keyDown(screen.getByLabelText('时间范围筛选'), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('option', { name: '近 3 个月' }));
 
     await waitFor(() => {
       const rows = document.querySelector('table tbody')!.querySelectorAll('tr').length;

@@ -63,36 +63,27 @@ fn get_observation_vocabulary() -> Result<&'static ObservationVocabulary, String
 }
 
 fn parse_string_array_field(field_name: &str, raw: Option<&str>) -> Result<Vec<String>, String> {
-    let Some(raw) = raw.map(str::trim).filter(|value| !value.is_empty()) else {
+    let Some(raw) = raw else {
         return Ok(Vec::new());
     };
-
-    let parsed = serde_json::from_str::<Vec<String>>(raw)
-        .map_err(|e| format!("invalid {field_name} JSON array: {e}"))?;
-
-    Ok(parsed
-        .into_iter()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-        .collect())
+    serde_json::from_str::<Vec<String>>(raw)
+        .map_err(|e| format!("invalid {field_name} JSON array: {e}"))
 }
 
+// @nimi-authority: rule.parentos.jour.r010
 pub(crate) fn validate_observation_selection(
     dimension_id: Option<&str>,
     selected_tags: Option<&str>,
     ai_tags: &[JournalTagInput],
 ) -> Result<(), String> {
     let vocabulary = get_observation_vocabulary()?;
-    let normalized_dimension_id = dimension_id
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
     let selected_tags = parse_string_array_field("selectedTags", selected_tags)?;
 
-    if normalized_dimension_id.is_none() && (!selected_tags.is_empty() || !ai_tags.is_empty()) {
+    if dimension_id.is_none() && (!selected_tags.is_empty() || !ai_tags.is_empty()) {
         return Err("journal observation tags require a dimensionId".to_string());
     }
 
-    let Some(dimension_id) = normalized_dimension_id else {
+    let Some(dimension_id) = dimension_id else {
         return Ok(());
     };
 
@@ -101,14 +92,19 @@ pub(crate) fn validate_observation_selection(
         .get(dimension_id)
         .ok_or_else(|| format!("unsupported journal observation dimensionId \"{dimension_id}\""))?;
 
+    let mut confirmed = HashSet::new();
     for tag in &selected_tags {
         if !allowed_tags.contains(tag) {
             return Err(format!(
                 "unsupported selectedTags value \"{tag}\" for dimensionId \"{dimension_id}\"",
             ));
         }
+        if !confirmed.insert(tag) {
+            return Err("journal selectedTags must be unique".to_string());
+        }
     }
 
+    let mut suggested = HashSet::new();
     for tag in ai_tags {
         if tag.domain != "observation" {
             return Err(format!(
@@ -117,11 +113,17 @@ pub(crate) fn validate_observation_selection(
             ));
         }
 
-        if !allowed_tags.contains(tag.tag.trim()) {
+        if !allowed_tags.contains(&tag.tag) {
             return Err(format!(
                 "unsupported journal AI tag \"{}\" for dimensionId \"{dimension_id}\"",
                 tag.tag,
             ));
+        }
+        if tag.source != "ai" || !confirmed.contains(&tag.tag) || !suggested.insert(&tag.tag) {
+            return Err(
+                "journal AI tags must be unique, have source=ai and belong to the confirmed selectedTags"
+                    .to_string(),
+            );
         }
     }
 

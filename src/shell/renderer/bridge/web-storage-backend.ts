@@ -1,7 +1,9 @@
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk';
+import { z } from 'zod';
+import { OBSERVATION_DIMENSIONS } from '../knowledge-base/gen/observation-framework.gen.js';
 import type { ParentOSShellCommandExecutor } from './shell-command.js';
 import type { ChildRow } from './sqlite-bridge-family.js';
-import type { JournalEntryRow, JournalTagInsertRow } from './sqlite-bridge-journal.js';
+import type { JournalEntryRow } from './sqlite-bridge-journal.js';
 import type {
   OrthodonticApplianceRow,
   OrthodonticApplianceStatus,
@@ -65,7 +67,10 @@ const MIME_TO_EXT: Readonly<Record<string, string>> = {
   'audio/ogg': 'ogg',
   'audio/mpeg': 'mp3',
   'audio/mp4': 'm4a',
+  'audio/aac': 'm4a',
+  'audio/x-m4a': 'm4a',
   'audio/wav': 'wav',
+  'audio/wave': 'wav',
   'audio/x-wav': 'wav',
   'application/pdf': 'pdf',
 };
@@ -110,7 +115,7 @@ function encodeBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-async function readAssetBytes(assets: RuntimeAssetsClient, relativePath: string): Promise<{
+async function readAssetBytes(assets: RuntimeAssetsClient, relativePath: string, maxBytes = Infinity): Promise<{
   bytes: Uint8Array<ArrayBuffer>;
   mediaType: string;
 }> {
@@ -118,8 +123,9 @@ async function readAssetBytes(assets: RuntimeAssetsClient, relativePath: string)
   const chunks: Uint8Array[] = [];
   let total = 0;
   for await (const chunk of result.body) {
-    chunks.push(chunk);
     total += chunk.byteLength;
+    if (total > maxBytes) throw new Error('Asset exceeds the size limit.');
+    chunks.push(chunk);
   }
   const buffer = new ArrayBuffer(total);
   const merged = new Uint8Array(buffer);
@@ -152,6 +158,30 @@ function asNum(value: unknown, fallback = 0): number {
 
 function asOptNum(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+const journalAiTags = z.array(z.object({
+  tagId: z.string().min(1),
+  domain: z.literal('observation'),
+  tag: z.string(),
+  source: z.literal('ai'),
+  confidence: z.number().nullable(),
+}));
+
+// @nimi-authority: rule.parentos.jour.r010
+function confirmedJournalTags(dimensionId: string | null, rawTags: string | null, rawAiTags: unknown) {
+  const tags = rawTags === null ? [] : z.array(z.string()).parse(JSON.parse(rawTags));
+  const selected = new Set(tags);
+  const dimension = OBSERVATION_DIMENSIONS.find((item) => item.dimensionId === dimensionId);
+  if ((dimensionId !== null && !dimension) || tags.some((tag) => !dimension?.quickTags.includes(tag))) {
+    throw new Error('Journal selection must belong to a single observation dimension.');
+  }
+  if (selected.size !== tags.length) throw new Error('Journal selectedTags must be unique.');
+  const aiTags = journalAiTags.parse(rawAiTags);
+  if (aiTags.some((item) => !selected.has(item.tag)) || new Set(aiTags.map((item) => item.tag)).size !== aiTags.length) {
+    throw new Error('Journal AI tags must be unique and belong to the confirmed selectedTags.');
+  }
+  return { selected, aiTags };
 }
 
 function markLinkedReminderCompleted(
@@ -401,7 +431,7 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
     });
     assertEpochCurrent(scope, epoch);
     const assetRef = `${WEB_ASSET_PREFIX}${relativePath}`;
-    cacheMediaBlob(assetRef, bytes, mediaType);
+    if (!relativePath.startsWith('parentos/media/journal-audio/')) cacheMediaBlob(assetRef, bytes, mediaType);
     return assetRef;
   }
 
@@ -909,10 +939,11 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
 
       // ── Journal & Tags ───────────────────────────────────────────────────
       case 'insert_journal_entry':
-      case 'insert_journal_entry_with_tags': {
+      case 'insert_journal_entry_with_tags':
+      case 'update_journal_entry_with_tags': {
         const now = asStr(p.now);
         const entryId = asStr(p.entryId);
-        const aiTags = Array.isArray(p.aiTags) ? (p.aiTags as JournalTagInsertRow[]) : [];
+        const isEdit = command === 'update_journal_entry_with_tags';
         const entry: JournalEntryRow = {
           entryId,
           childId: asStr(p.childId),
@@ -923,8 +954,8 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
           recordedAt: asStr(p.recordedAt),
           ageMonths: asNum(p.ageMonths),
           observationMode: asOptStr(p.observationMode),
-          dimensionId: asOptStr(p.dimensionId),
-          selectedTags: asOptStr(p.selectedTags),
+          dimensionId: z.string().nullish().parse(p.dimensionId) ?? null,
+          selectedTags: z.string().nullish().parse(p.selectedTags) ?? null,
           guidedAnswers: asOptStr(p.guidedAnswers),
           observationDuration: asOptNum(p.observationDuration),
           keepsake: asNum(p.keepsake, 0),
@@ -935,61 +966,26 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
           createdAt: now,
           updatedAt: now,
         };
-        await mutate((draft) => {
-          draft.journalEntries = [...draft.journalEntries.filter((row) => row.entryId !== entryId), entry];
-          if (command === 'insert_journal_entry_with_tags') {
-            draft.journalTags = [
-              ...draft.journalTags.filter((tag) => tag.entryId !== entryId),
-              ...aiTags.map((tag) => ({
-                tagId: tag.tagId,
-                entryId,
-                domain: tag.domain,
-                tag: tag.tag,
-                source: tag.source,
-                confidence: tag.confidence,
-                createdAt: now,
-              })),
-            ];
-          }
-        });
-        return undefined as T;
-      }
-      case 'update_journal_entry_with_tags': {
-        const now = asStr(p.now);
-        const entryId = asStr(p.entryId);
-        const aiTags = Array.isArray(p.aiTags) ? (p.aiTags as JournalTagInsertRow[]) : [];
+        const { selected, aiTags } = confirmedJournalTags(
+          entry.dimensionId, entry.selectedTags, command === 'insert_journal_entry' ? [] : p.aiTags,
+        );
         await mutate((draft) => {
           const existing = draft.journalEntries.find((row) => row.entryId === entryId);
-          if (!existing) throw new Error(`Journal entry not found: ${entryId}`);
-          existing.contentType = asStr(p.contentType);
-          existing.textContent = asOptStr(p.textContent);
-          existing.voicePath = asOptStr(p.voicePath);
-          existing.photoPaths = asOptStr(p.photoPaths);
-          existing.recordedAt = asStr(p.recordedAt);
-          existing.ageMonths = asNum(p.ageMonths);
-          existing.observationMode = asOptStr(p.observationMode);
-          existing.dimensionId = asOptStr(p.dimensionId);
-          existing.selectedTags = asOptStr(p.selectedTags);
-          existing.guidedAnswers = asOptStr(p.guidedAnswers);
-          existing.observationDuration = asOptNum(p.observationDuration);
-          existing.keepsake = asNum(p.keepsake, existing.keepsake);
-          existing.keepsakeTitle = asOptStr(p.keepsakeTitle);
-          existing.keepsakeReason = asOptStr(p.keepsakeReason) as JournalEntryRow['keepsakeReason'];
-          existing.moodTag = asOptStr(p.moodTag);
-          existing.recorderId = asOptStr(p.recorderId);
-          existing.updatedAt = now;
-          draft.journalTags = [
-            ...draft.journalTags.filter((tag) => tag.entryId !== entryId),
-            ...aiTags.map((tag) => ({
-              tagId: tag.tagId,
-              entryId,
-              domain: tag.domain,
-              tag: tag.tag,
-              source: tag.source,
-              confidence: tag.confidence,
-              createdAt: now,
-            })),
-          ];
+          if (isEdit) {
+            if (!existing || existing.childId !== entry.childId) throw new Error(`Journal entry not found: ${entryId}`);
+            Object.assign(existing, entry, { createdAt: existing.createdAt, keepsake: asNum(p.keepsake, existing.keepsake) });
+            draft.journalTags = draft.journalTags.filter((tag) =>
+              tag.entryId !== entryId || tag.domain !== 'observation' || selected.has(tag.tag),
+            );
+          } else {
+            if (existing) throw new Error(`Journal entry already exists: ${entryId}`);
+            draft.journalEntries.push(entry);
+          }
+          for (const tag of aiTags) {
+            if (draft.journalTags.some((row) => row.entryId === entryId && row.domain === tag.domain && row.tag === tag.tag && row.source === tag.source)) continue;
+            if (draft.journalTags.some((row) => row.tagId === tag.tagId)) throw new Error('Journal tag ID already exists.');
+            draft.journalTags.push({ ...tag, entryId, createdAt: now });
+          }
         });
         return undefined as T;
       }
@@ -2262,15 +2258,32 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
       case 'save_journal_voice_audio': {
         const childId = sanitizeSegment(asStr(p.childId), 'childId');
         const entryId = sanitizeSegment(asStr(p.entryId), 'entryId');
-        const mimeType = asStr(p.mimeType, 'audio/webm');
+        const mimeType = asStr(p.mimeType).trim().toLowerCase();
+        const ext = extensionForMime(mimeType, '');
+        if (!ext || !mimeType.startsWith('audio/')) throw new Error('Unsupported journal audio format.');
         const bytes = decodeBoundedBase64(asStr(p.audioBase64), MAX_AUDIO_BYTES, 'journal voice audio');
-        const ext = extensionForMime(mimeType, 'webm');
+        if (!bytes.length) throw new Error('Journal recording is empty.');
         const path = await writeMediaAsset(
           `parentos/media/journal-audio/${childId}/${entryId}.${ext}`,
           bytes,
           mimeType,
         );
         return { path } as T;
+      }
+      // @nimi-authority: rule.parentos.jour.r007
+      case 'read_journal_voice_audio': {
+        requireInitialized();
+        const { scope, epoch } = requireScope();
+        const childId = asStr(p.childId);
+        const entry = state.journalEntries.find((row) => row.childId === childId && row.entryId === p.entryId);
+        const root = `${WEB_ASSET_PREFIX}parentos/media/journal-audio/${sanitizeSegment(childId, 'childId')}/`;
+        if (!entry?.voicePath?.startsWith(root) || !/^[A-Za-z0-9._-]+\.(webm|ogg|wav|mp3|m4a)$/u.test(entry.voicePath.slice(root.length))) {
+          throw new Error("Recording not found in the child's audio storage.");
+        }
+        const { bytes, mediaType } = await readAssetBytes(scope.assets, entry.voicePath.slice(WEB_ASSET_PREFIX.length), MAX_AUDIO_BYTES);
+        assertEpochCurrent(scope, epoch);
+        if (!bytes.length || !mediaType.startsWith('audio/')) throw new Error('Invalid journal recording.');
+        return { audioBase64: encodeBase64(bytes), mimeType: mediaType } as T;
       }
       case 'delete_journal_voice_audio': {
         await removeMediaAsset(asStr(p.path));

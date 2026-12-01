@@ -144,7 +144,6 @@
   .report-library { position: static; margin-bottom: 24px; }
   .report-library-heading, .report-library-list { display: none; }
   .report-mobile-picker { display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--nimi-text-secondary); }
-  .report-mobile-picker select { min-height: 44px; width: 100%; padding: 8px 12px; background: var(--nimi-surface-card); border: 1px solid var(--nimi-border-subtle); border-radius: 6px; font-size: 13px; color: var(--nimi-text-primary); }
   .report-page-shell .report-monthly-title { font-size: 22px; }
   .report-page-container > header h1 { font-size: 36px; }
   .report-page-shell .report-monthly-page { padding: 28px 22px 36px; }

@@ -13,6 +13,7 @@ import {
   getLocalTimeLabel,
 } from './journal-page-helpers.js';
 import { i18nText } from '../../i18n/index.js';
+import { JournalVoicePlayer } from './journal-voice-player.js';
 
 
 export interface RecorderProfile {
@@ -228,7 +229,7 @@ export function JournalEntryTimeline({
                     filePath: photoPath,
                     fileName: photoPath.split(/[\\/]/).pop() ?? '',
                   }));
-                  const bodyText = entry.textContent?.trim() || (entry.voicePath ? i18nText('Journal.timeline.voiceSavedFallback') : '');
+                  const bodyText = entry.textContent?.trim();
                   const isKeepsake = entry.keepsake === 1;
                   const keepsakeReasonLabel = getKeepsakeReasonLabel(entry.keepsakeReason);
 
@@ -323,6 +324,12 @@ export function JournalEntryTimeline({
 
                         {bodyText ? (
                           <p className="whitespace-pre-wrap text-[14px] leading-[1.7] text-[var(--nimi-text-primary)]">{bodyText}</p>
+                        ) : null}
+
+                        {entry.voicePath ? (
+                          <div className={bodyText ? 'mt-3' : undefined}>
+                            <JournalVoicePlayer entry={entry} />
+                          </div>
                         ) : null}
 
                         {photoItems.length > 0 ? (

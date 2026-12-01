@@ -199,6 +199,24 @@ describe('projectAdvisorFacts: sleep and vision', () => {
 });
 
 describe('projectAdvisorFacts: statuses', () => {
+  it('includes the confirmed journal dimension and tags in model facts without other children or future entries', () => {
+    const journal: JournalEntryRow = {
+      entryId: 'confirmed-journal', childId: child.childId, contentType: 'text', textContent: '遇到困难后换了一种方法继续尝试。',
+      voicePath: null, photoPaths: null, recordedAt: '2026-09-27T13:00:00.000Z', ageMonths: 159,
+      observationMode: 'quick-capture', dimensionId: 'PO-OBS-GROW-001', selectedTags: '["失败后再试"]',
+      guidedAnswers: null, observationDuration: null, keepsake: 0, moodTag: null, recorderId: null,
+      createdAt: '2026-09-27T13:00:00.000Z', updatedAt: '2026-09-27T13:00:00.000Z',
+    };
+    const facts = modelFacingFacts(project({ journal: { status: 'ok', rows: [
+      journal, { ...journal, entryId: 'other-child', childId: 'child-b' },
+      { ...journal, entryId: 'future', recordedAt: '2026-10-01T00:00:00.000Z' },
+    ] } }, ['journal']));
+    expect(facts.records[0]).toMatchObject({
+      recordsInPeriod: 1,
+      entries: [{ date: '2026-09-27', dimension: '面对挑战的态度', tags: ['失败后再试'] }],
+    });
+  });
+
   it('reports a failed source as a read failure, never as no records, and skips unrequested groups', () => {
     const journal: JournalEntryRow = {
       entryId: 'j1', childId: child.childId, contentType: 'text', textContent: '作业写到很晚，十一点才睡。'.repeat(30), voicePath: null, photoPaths: null,

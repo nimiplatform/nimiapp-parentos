@@ -207,9 +207,11 @@ export function findJournalBoundaryErrors(journalAiSource: string) {
   }
 
   for (const marker of [
-    'unknown dimensionId',
-    'unsupported tag',
-    'response is missing tags',
+    'unknown-dimension',
+    'unsupported-tag',
+    'invalid-shape',
+    'invalid-json',
+    'incomplete-output',
   ]) {
     if (!journalAiSource.includes(marker)) {
       errors.push(`journal AI tagging is missing fail-close marker: ${marker}`);

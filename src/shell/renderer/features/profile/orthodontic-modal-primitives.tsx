@@ -1,6 +1,7 @@
-import { Button, DialogTitle, OverlayShell, Surface, TextareaField, TextField } from '@nimiplatform/kit/ui';
-import type { ReactNode } from 'react';
+import { Button, DatePicker, DialogTitle, OverlayShell, Surface, TextareaField, TextField } from '@nimiplatform/kit/ui';
+import { useId, type ReactNode } from 'react';
 import { AppSelect } from '../../app-shell/app-select.js';
+import { datePickerLabels } from '../../app-shell/app-date-picker-labels.js';
 import { i18nText } from '../../i18n/index.js';
 
 
@@ -113,7 +114,7 @@ export function FieldSelect({ label, value, onChange, options }: {
 
 export function FieldInput({ label, type = 'text', value, onChange, placeholder, required }: {
   label: string;
-  type?: string;
+  type?: 'text' | 'number';
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -128,6 +129,32 @@ export function FieldInput({ label, type = 'text', value, onChange, placeholder,
       <TextField type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
         aria-required={required || undefined}
         className="min-h-9 text-[14px]" />
+    </div>
+  );
+}
+
+// @nimi-authority: rule.parentos.kitui.r003
+export function FieldDateInput({ label, value, onChange, placeholder }: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1 text-[14px] text-[var(--nimi-text-muted)]">
+      <label htmlFor={id}>{label}</label>
+      <DatePicker
+        id={id}
+        value={value}
+        onValueChange={onChange}
+        placeholder={placeholder}
+        maxDate="2100-12-31"
+        labels={datePickerLabels()}
+        contentLayer="dialog"
+        allowClear
+        size="sm"
+      />
     </div>
   );
 }

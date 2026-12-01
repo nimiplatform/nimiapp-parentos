@@ -327,10 +327,21 @@ export function AISummaryCard(props: AISummaryCardProps) {
             )}
           </span>
           <div className="min-w-0 flex-1 pt-0.5">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-3">
               <h3 className="text-[15px] font-semibold leading-[22px] text-[var(--nimi-text-primary)]">{i18nText('AISummary.title')}</h3>
-              {loading ? (
-                <span className="text-[12px] text-[var(--nimi-text-muted)]">{i18nText('AISummary.generating')}…</span>
+              {!unavailableReason ? (
+                <Button
+                  type="button"
+                  onClick={regenerate}
+                  tone="ghost"
+                  size="sm"
+                  className="shrink-0"
+                  disabled={loading}
+                  aria-busy={loading}
+                  leadingIcon={<RotateCw size={14} aria-hidden="true" className={loading ? 'animate-spin motion-reduce:animate-none' : undefined} />}
+                >
+                  {i18nText(loading ? 'AISummary.updating' : 'AISummary.update')}
+                </Button>
               ) : null}
             </div>
             {loading && !summary ? (

@@ -16,3 +16,7 @@ export function saveJournalVoiceAudio(params: {
 export function deleteJournalVoiceAudio(path: string) {
   return invoke<void>('delete_journal_voice_audio', { path });
 }
+
+export function readJournalVoiceAudio(childId: string, entryId: string) {
+  return invoke<{ audioBase64: string; mimeType: string }>('read_journal_voice_audio', { childId, entryId });
+}
