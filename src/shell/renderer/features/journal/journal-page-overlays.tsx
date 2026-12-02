@@ -314,7 +314,7 @@ export function KeepsakePromptModal({
             >
               <option value="">{i18nText('Journal.keepsakePrompt.noReason')}</option>
               {KEEPSAKE_REASON_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
+                <option key={option.value} value={option.value}>{i18nText(option.labelKey)}</option>
               ))}
             </select>
           </div>

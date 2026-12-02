@@ -176,7 +176,6 @@ describe('ParentOS Web storage backend', () => {
     const reconnected = createParentOSWebStorageController();
     const scope2 = new AbortController();
     reconnected.bindScope({ assets, signal: scope2.signal });
-    await reconnected.executor.invoke('db_init', { appAccountId: null, admittedReminderRuleIds: [] });
 
     const family = await reconnected.executor.invoke<{ familyId: string; displayName: string } | null>('get_family');
     expect(family?.displayName).toBe('林家测试档案');
@@ -194,6 +193,8 @@ describe('ParentOS Web storage backend', () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]?.textContent).toBe('今天小安自己把三块积木叠在一起并笑着拍手。');
 
+    await expect(reconnected.executor.invoke('get_journal_entries', { childId: 'child-1', limit: -1 }))
+      .resolves.toEqual([expect.objectContaining({ entryId: 'entry-1' })]);
     const readTags = () => reconnected.executor.invoke<Array<{ tag: string }>>('get_journal_tags', { entryId: 'entry-1' });
     const tags = await readTags();
     expect(tags.map((item) => item.tag)).toEqual(['深度专注']);

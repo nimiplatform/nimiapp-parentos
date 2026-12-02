@@ -1,3 +1,4 @@
+import { journalObservationLabel } from './journal-page-helpers.js';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { IconButton, StatusBadge, Surface, cn } from '@nimiplatform/kit/ui';
@@ -34,10 +35,7 @@ export interface JournalEntryTimelineProps {
 
 type EntryFilter = JournalEntryTimelineProps['entryFilter'];
 
-const FILTER_OPTIONS: Array<{ key: EntryFilter; label: string }> = [
-  { key: 'all', label: i18nText('Journal.timeline.filter.all') },
-  { key: 'keepsake', label: i18nText('Journal.timeline.filter.keepsake') },
-];
+const FILTER_OPTIONS: EntryFilter[] = ['all', 'keepsake'];
 
 /* ── Dropdown menu for low-frequency actions (edit / delete) ── */
 
@@ -172,7 +170,7 @@ export function JournalEntryTimeline({
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-[16px] font-semibold text-[var(--nimi-text-primary)]">{i18nText('Journal.timeline.title')}</h2>
         <div className="flex flex-wrap gap-1">
-          {FILTER_OPTIONS.map(({ key, label }) => (
+          {FILTER_OPTIONS.map((key) => (
             <button
               key={key}
               onClick={() => onFilterChange(key)}
@@ -183,7 +181,7 @@ export function JournalEntryTimeline({
                   : 'bg-[var(--nimi-action-secondary-bg)] text-[var(--nimi-text-muted)] hover:bg-[var(--nimi-action-ghost-hover)]',
               )}
             >
-              {label}
+              {i18nText(`Journal.timeline.filter.${key}`)}
             </button>
           ))}
         </div>
@@ -257,7 +255,7 @@ export function JournalEntryTimeline({
                                   <circle cx="12" cy="12" r="3" />
                                   <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
                                 </svg>
-                                {i18nText('Journal.timeline.observationDimension', { dimension: dimension.displayName })}
+                                {i18nText('Journal.timeline.observationDimension', { dimension: journalObservationLabel(dimension.displayName) })}
                               </StatusBadge>
                             ) : null}
                           </div>
@@ -371,7 +369,7 @@ export function JournalEntryTimeline({
                             ) : null}
                             {tags.map((tag) => (
                               <StatusBadge key={tag} tone="neutral" className="parentos-radius-full px-2.5 py-1 text-[12px] font-medium">
-                                {tag}
+                                {journalObservationLabel(tag)}
                               </StatusBadge>
                             ))}
                           </div>

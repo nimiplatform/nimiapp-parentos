@@ -329,6 +329,7 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
   let activeScope: ParentOSWebStorageScope | null = null;
   let connectionEpoch = 0;
   let initialized = false;
+  let hydration: Promise<void> | null = null;
   let state: ParentOSWebState = createEmptyParentOSWebState();
   let pendingWrite: Promise<void> = Promise.resolve();
   const mediaUrlCache = new Map<string, string>();
@@ -484,16 +485,26 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
     }
     revokeAllMediaUrls();
     state = loaded;
-    initialized = true;
     await hydrateMediaUrls(loaded, scope, epoch);
+    assertEpochCurrent(scope, epoch);
+    initialized = true;
   }
 
   async function invoke<T = unknown>(command: string, rawPayload: unknown = {}): Promise<T> {
+    if (!initialized) {
+      const { scope, epoch } = requireScope();
+      const current = hydration ??= initStorage();
+      try {
+        await current;
+        assertEpochCurrent(scope, epoch);
+      } finally {
+        if (hydration === current) hydration = null;
+      }
+    }
     const p = asObj(rawPayload);
 
     switch (command) {
       case 'db_init': {
-        await initStorage();
         return undefined as T;
       }
       case 'set_app_setting': {
@@ -1018,7 +1029,7 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
         const entries = state.journalEntries
           .filter((row) => row.childId === childId)
           .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt) || b.createdAt.localeCompare(a.createdAt));
-        return structuredClone(limit !== null ? entries.slice(0, limit) : entries) as T;
+        return structuredClone(limit !== null && limit >= 0 ? entries.slice(0, limit) : entries) as T;
       }
       case 'insert_journal_tag': {
         const now = asStr(p.now);
@@ -1370,7 +1381,7 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
         const rows = state.sleepRecords
           .filter((row) => row.childId === childId)
           .sort((a, b) => b.sleepDate.localeCompare(a.sleepDate));
-        return structuredClone(limit !== null ? rows.slice(0, limit) : rows) as T;
+        return structuredClone(limit !== null && limit >= 0 ? rows.slice(0, limit) : rows) as T;
       }
       case 'insert_medical_event': {
         const now = asStr(p.now);
@@ -2039,7 +2050,7 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
         const rows: OrthodonticUnwearIntervalRow[] = state.orthodonticUnwearIntervals
           .filter((row) => row.applianceId === applianceId)
           .sort((a, b) => b.startAt.localeCompare(a.startAt));
-        return structuredClone(limit !== null ? rows.slice(0, limit) : rows) as T;
+        return structuredClone(limit !== null && limit >= 0 ? rows.slice(0, limit) : rows) as T;
       }
       case 'get_orthodontic_journey': {
         requireInitialized();
@@ -2336,6 +2347,7 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
     connectionEpoch += 1;
     activeScope = scope;
     initialized = false;
+    hydration = null;
     pendingWrite = Promise.resolve();
     pendingExportTargets.clear();
     revokeAllMediaUrls();

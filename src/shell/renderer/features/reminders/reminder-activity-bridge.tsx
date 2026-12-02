@@ -4,6 +4,7 @@ import { nimiToast } from '@nimiplatform/kit/ui';
 import { useAppStore } from '../../app-shell/app-store.js';
 import {
   getParentOSNimiClient,
+  isParentOSWebMode,
   hasParentOSNimiClient,
   subscribeParentOSSessionInvalidated,
 } from '../../infra/parentos-nimi-client.js';
@@ -64,6 +65,7 @@ export function ReminderActivityBridge() {
       if (!stopped) nimiToast.warning(i18nText('Reminders.activity.sessionChanged'), { sticky: true });
     });
     const stopWatching = subscribeParentOSSessionInvalidated(() => {
+      if (isParentOSWebMode()) return;
       stopped = true;
       ownerRef.current.reset();
       endReminderActivitySession();

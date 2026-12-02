@@ -16,7 +16,8 @@ import {
   hasReadyParentosCapability,
   type ParentosAIConfigSnapshot,
 } from './parentos-ai-config.js';
-import { ParentosAIConfigEditor } from './parentos-ai-config-editor.js';
+import { useParentOSWebView } from '../../infra/web-workspace.js';
+import { ParentosAIConfigEditor, ParentosWebAIConfigEditor } from './parentos-ai-config-editor.js';
 import {
   probeParentosNimiAccess,
   type ParentosNimiAccessPosture,
@@ -111,6 +112,23 @@ function featureStatusLabelKey(status: ParentosAIFeatureStatus): string {
 
 // @nimi-authority: rule.parentos.shell.r006
 export default function AiSettingsPage() {
+  const webView = useParentOSWebView();
+  const { t } = useTranslation();
+  if (!webView) return <DesktopAiSettingsPage />;
+  return <div className="h-full overflow-y-auto">
+    <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
+      <DestinationLink destination={{ id: '/settings' }} className="inline-flex items-center gap-1 text-sm">
+        <ChevronLeft size={16} />{t('AISettings.page.backToSettings')}
+      </DestinationLink>
+      <h1 className="mb-2 mt-4 text-2xl font-bold">{t('AISettings.page.title')}</h1>
+      <p className="mb-5 text-sm text-[var(--nimi-text-muted)]">{t('AISettings.declared.description')}</p>
+      {webView.scope ? <ParentosWebAIConfigEditor scope={webView.scope} />
+        : <p role="status">{t('AISettings.features.needsAccess')}</p>}
+    </main>
+  </div>;
+}
+
+function DesktopAiSettingsPage() {
   const { t } = useTranslation();
   const [posture, setPosture] = useState<ParentosNimiAccessPosture | null>(null);
   const [aiConfig, setAiConfig] = useState<ParentosAIConfigSnapshot | null>(null);

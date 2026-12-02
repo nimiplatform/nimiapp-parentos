@@ -1,3 +1,4 @@
+import { journalObservationLabel } from './journal-page-helpers.js';
 import type { ChildProfile } from '../../app-shell/app-store.js';
 import { OBSERVATION_DIMENSIONS } from '../../knowledge-base/index.js';
 import type { JournalEntryRow } from '../../bridge/sqlite-bridge.js';
@@ -46,7 +47,7 @@ export function JournalEntryList({ child, entries, onEdit }: JournalEntryListPro
               ) : null}
               {dimension ? (
                 <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs text-indigo-700">
-                  {i18nText('Journal.entryList.dimension', { dimension: dimension.displayName })}
+                  {i18nText('Journal.entryList.dimension', { dimension: journalObservationLabel(dimension.displayName) })}
                 </span>
               ) : null}
               {entry.voicePath ? (
@@ -71,7 +72,7 @@ export function JournalEntryList({ child, entries, onEdit }: JournalEntryListPro
                 <span className="mr-1 text-xs text-gray-400">{i18nText('Journal.entryList.tagsLabel')}</span>
                 {tags.map((tag) => (
                   <span key={tag} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
-                    {tag}
+                    {journalObservationLabel(tag)}
                   </span>
                 ))}
               </div>

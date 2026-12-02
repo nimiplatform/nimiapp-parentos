@@ -1,3 +1,4 @@
+import { DestinationLink } from '../../app-shell/app-navigation.js';
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Button, IconButton, Surface, TextareaField } from '@nimiplatform/kit/ui';
 import type { VoiceDraft } from './journal-page-helpers.js';
@@ -399,7 +400,8 @@ export function VoicePreviewPanel({
 
       {voiceRuntimeAvailable === false ? (
         <p className="text-center text-[12px] text-[var(--nimi-text-muted)]">
-          {i18nText('Journal.voiceCard.transcribeUnavailable')}
+          {i18nText('Journal.voiceCard.transcribeUnavailable')}{' '}
+          <DestinationLink destination={{ id: '/settings/ai' }} className="underline">{i18nText('AISettings.page.title')}</DestinationLink>
         </p>
       ) : null}
       {voiceDraft.error ? (

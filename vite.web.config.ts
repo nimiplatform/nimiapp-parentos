@@ -27,6 +27,7 @@ export default defineConfig((configEnv) => {
       env: { ...loadEnv(mode, import.meta.dirname, ''), ...process.env },
       serve: command === 'serve',
       release: mode === 'web-release',
+      credentialMode: 'same-origin-cookie',
     }),
   );
 });

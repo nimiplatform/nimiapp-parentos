@@ -4,10 +4,7 @@
 @import "@nimiplatform/kit/ui/themes/nimi-accent.css";
 @import 'tailwindcss';
 
-/* Tailwind source scanning: kit components (toast, etc.) emit utility
- * classes that must not be tree-shaken from this app's stylesheet. The app
- * aliases @nimiplatform/kit to the linked source checkout, so scan that. */
-@source "../../../../../nimi/kit/**/*.{ts,tsx}";
+@source "../../../node_modules/@nimiplatform/kit";
 
 /* ParentOS global accent override: the kit "nimi-accent" pack ships a teal
  * accent (#45B8D6, seen on form save buttons) with dark (#111827) labels;

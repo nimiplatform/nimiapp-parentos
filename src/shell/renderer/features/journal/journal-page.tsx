@@ -1,3 +1,4 @@
+import { useParentOSWebView } from '../../infra/web-workspace.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NimiText } from '@nimiplatform/kit/ui';
 import { useParentOSNavigation } from '../../app-shell/app-navigation.js';
@@ -57,6 +58,7 @@ import { i18nText } from '../../i18n/index.js';
 
 
 export default function JournalPage() {
+  const runtimeAvailable = useParentOSWebView()?.scope !== null;
   const owner = useParentOSNavigation(), navigate = owner.open, position = useParentOSPosition();
   const journalPosition = position.id === '/journal' ? position : null;
   const leaveRef = useRef<ParentOSLeaveGuard>(() => 'allow');
@@ -603,13 +605,13 @@ export default function JournalPage() {
     return !signal.aborted && saved ? 'allow' : 'cancel';
   };
 
-  const canSaveText = captureMode === 'text' && (
+  const canSaveText = runtimeAvailable && captureMode === 'text' && (
     textContent.trim().length > 0
     || photoDrafts.length > 0
     || Boolean(editingEntry?.voicePath)
     || parseSelectedTags(editingEntry?.photoPaths ?? null).length > 0
   );
-  const canSaveVoice = captureMode === 'voice' && Boolean(voiceDraft.blob) && voiceDraft.status !== 'recording' && voiceDraft.status !== 'transcribing';
+  const canSaveVoice = runtimeAvailable && captureMode === 'voice' && Boolean(voiceDraft.blob) && voiceDraft.status !== 'recording' && voiceDraft.status !== 'transcribing';
   const editingEntryLabel = editingEntry
     ? `${getLocalDateKey(editingEntry.recordedAt)} ${getLocalTimeLabel(editingEntry.recordedAt)}`.trim()
     : null;

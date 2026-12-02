@@ -2,13 +2,15 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { NimiAppAccessGate, NimiAppSessionProvider } from '@nimiplatform/kit/auth/app';
 import { createWebNimiAppSession, type NimiRemoteAppConfig } from '@nimiplatform/kit/auth/app/web';
-import { NimiThemeProvider } from '@nimiplatform/kit/ui';
+import { WebTheme } from './app-shell/web-theme.js';
 import { App } from './App.js';
 import { bindParentOSShellCommandExecutor } from './bridge/shell-command.js';
 import { createParentOSWebStorageController } from './bridge/web-storage-backend.js';
 import { resetParentOSBootstrapState } from './infra/parentos-bootstrap.js';
 import { bindParentOSWebSession } from './infra/parentos-nimi-client.js';
 import { installParentosGlobalErrorLogging } from './infra/telemetry/renderer-log.js';
+import { ParentOSWebView } from './infra/web-workspace.js';
+import iconUrl from '../../../src-tauri/icons/icon.png';
 import './styles.css';
 
 declare const __NIMI_APP_WEB_CONFIG__: NimiRemoteAppConfig;
@@ -28,25 +30,16 @@ function mountParentOSWeb() {
   bindParentOSShellCommandExecutor(webStorage.executor);
 
   let identityKey: string | undefined;
-  let connectionKey: string | undefined;
+  let boundScope: AbortSignal | undefined;
   const syncScope = () => {
     const snapshot = session.getSnapshot();
     const nextIdentity = snapshot.identity.status === 'signed-in' ? snapshot.identity.viewKey : undefined;
-    const nextConnection = snapshot.runtime.status === 'connected' ? snapshot.runtime.scope.viewKey : undefined;
-    if (identityKey === nextIdentity && connectionKey === nextConnection) {
-      return;
-    }
+    const scope = snapshot.runtime.status === 'connected' ? snapshot.runtime.scope : null;
+    if (identityKey === nextIdentity && boundScope === scope?.signal) return;
+    if (identityKey !== nextIdentity) resetParentOSBootstrapState();
     identityKey = nextIdentity;
-    connectionKey = nextConnection;
-    if (snapshot.runtime.status === 'connected' && !snapshot.runtime.scope.signal.aborted) {
-      webStorage.bindScope({
-        assets: snapshot.runtime.scope.client.storage.assets,
-        signal: snapshot.runtime.scope.signal,
-      });
-    } else {
-      webStorage.reset();
-    }
-    resetParentOSBootstrapState();
+    boundScope = scope?.signal;
+    webStorage.bindScope(scope ? { assets: scope.client.storage.assets, signal: scope.signal } : null);
   };
 
   const unsubscribe = session.subscribe(syncScope);
@@ -55,13 +48,14 @@ function mountParentOSWeb() {
   const root = createRoot(document.getElementById('root')!);
   root.render(
     <StrictMode>
-      <NimiThemeProvider accentPack="nimi-accent" defaultScheme="light">
+      <WebTheme>
         <NimiAppSessionProvider session={session}>
-          <NimiAppAccessGate title="ParentOS" language={resolveGateLanguage()} requireRuntime={true}>
-            {() => <App />}
+          <NimiAppAccessGate title="ParentOS" language={resolveGateLanguage()} retainWebView externalAccountControl
+            webApp={{ iconUrl, description: resolveGateLanguage() === 'zh' ? '记下今天的小事，回看孩子怎样长大。' : 'Keep the little things that show how a child grows.', introductionUrl: 'https://nimi.ai/apps/parentos' }}>
+            {view => <ParentOSWebView.Provider key={view.viewKey} value={view}><App /></ParentOSWebView.Provider>}
           </NimiAppAccessGate>
         </NimiAppSessionProvider>
-      </NimiThemeProvider>
+      </WebTheme>
     </StrictMode>,
   );
 

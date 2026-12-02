@@ -57,18 +57,19 @@ export interface PhotoDraft {
   previewUrl: string;
 }
 
-export const KEEPSAKE_REASON_OPTIONS: Array<{ value: KeepsakeReason; label: string }> = [
-  { value: 'commemorative', label: i18nText('Journal.keepsakeReason.commemorative') },
-  { value: 'first-time', label: i18nText('Journal.keepsakeReason.firstTime') },
-  { value: 'achievement', label: i18nText('Journal.keepsakeReason.achievement') },
-  { value: 'persistence', label: i18nText('Journal.keepsakeReason.persistence') },
-  { value: 'character', label: i18nText('Journal.keepsakeReason.character') },
-  { value: 'family-moment', label: i18nText('Journal.keepsakeReason.familyMoment') },
-  { value: 'other', label: i18nText('Journal.keepsakeReason.other') },
+export const KEEPSAKE_REASON_OPTIONS: Array<{ value: KeepsakeReason; labelKey: string }> = [
+  { value: 'commemorative', labelKey: 'Journal.keepsakeReason.commemorative' },
+  { value: 'first-time', labelKey: 'Journal.keepsakeReason.firstTime' },
+  { value: 'achievement', labelKey: 'Journal.keepsakeReason.achievement' },
+  { value: 'persistence', labelKey: 'Journal.keepsakeReason.persistence' },
+  { value: 'character', labelKey: 'Journal.keepsakeReason.character' },
+  { value: 'family-moment', labelKey: 'Journal.keepsakeReason.familyMoment' },
+  { value: 'other', labelKey: 'Journal.keepsakeReason.other' },
 ];
 
 export function getKeepsakeReasonLabel(reason: KeepsakeReason | null | undefined) {
-  return KEEPSAKE_REASON_OPTIONS.find((item) => item.value === reason)?.label ?? null;
+  const option = KEEPSAKE_REASON_OPTIONS.find((item) => item.value === reason);
+  return option ? i18nText(option.labelKey) : null;
 }
 
 /* ── Scene config ── */
@@ -388,4 +389,8 @@ export function getSceneForMode(modeId: string | null): SceneTab {
   if (modeId === 'focused-observation') return 'deep';
   if (modeId === 'daily-reflection') return 'review';
   return 'quick';
+}
+
+export function journalObservationLabel(label: string): string {
+  return i18nText('Journal.observationLabels.' + label, { defaultValue: label });
 }

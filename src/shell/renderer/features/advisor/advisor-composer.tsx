@@ -1,3 +1,4 @@
+import { useParentOSWebView } from '../../infra/web-workspace.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DestinationLink, type ParentOSDestination } from '../../app-shell/app-navigation.js';
 import { Plus, Send, Square } from 'lucide-react';
@@ -28,6 +29,7 @@ export function AdvisorComposer({
   isStreaming,
   recordRoute,
 }: AdvisorComposerProps) {
+  const runtimeAvailable = useParentOSWebView()?.scope !== null;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isComposing, setIsComposing] = useState(false);
 
@@ -48,7 +50,7 @@ export function AdvisorComposer({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !isComposing) {
       e.preventDefault();
-      if (!disabled && !isStreaming && value.trim()) onSend();
+      if (runtimeAvailable && !disabled && !isStreaming && value.trim()) onSend();
     }
   };
 
@@ -84,7 +86,7 @@ export function AdvisorComposer({
               <button
                 type="button"
                 onClick={isStreaming ? onStop : onSend}
-                disabled={!isStreaming && (disabled || !value.trim())}
+                disabled={!isStreaming && (!runtimeAvailable || disabled || !value.trim())}
                 className={cn(
                   'flex h-9 w-9 shrink-0 items-center justify-center parentos-radius-10 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nimi-text-secondary)]',
                   isStreaming

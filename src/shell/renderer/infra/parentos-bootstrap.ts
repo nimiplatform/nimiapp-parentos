@@ -23,9 +23,11 @@ import {
 const ACTIVE_CHILD_SETTING_KEYS = ['activeChildId', 'inspection:last-active-child-id'] as const;
 const ADMITTED_REMINDER_RULE_IDS = REMINDER_RULES.map((rule) => rule.ruleId);
 
+let bootstrapGeneration = 0;
 let bootstrapPromise: Promise<void> | null = null;
 
 export function resetParentOSBootstrapState(): void {
+  bootstrapGeneration++;
   bootstrapPromise = null;
   const store = useAppStore.getState();
   store.setBootstrapReady(false);
@@ -41,8 +43,9 @@ export async function runParentOSBootstrap(options: { force?: boolean } = {}): P
   if (options.force) {
     bootstrapPromise = null;
   }
-  bootstrapPromise = doRunParentOSBootstrap().finally(() => {
-    if (!useAppStore.getState().bootstrapReady) {
+  const generation = ++bootstrapGeneration;
+  bootstrapPromise = doRunParentOSBootstrap(generation).finally(() => {
+    if (generation === bootstrapGeneration && !useAppStore.getState().bootstrapReady) {
       bootstrapPromise = null;
     }
   });
@@ -63,7 +66,7 @@ export async function ensureParentOSBootstrapReady(): Promise<void> {
   }
 }
 
-async function doRunParentOSBootstrap(): Promise<void> {
+async function doRunParentOSBootstrap(generation: number): Promise<void> {
   const store = useAppStore.getState();
   const flowId = `parentos-bootstrap-${Date.now().toString(36)}`;
 
@@ -78,7 +81,8 @@ async function doRunParentOSBootstrap(): Promise<void> {
   }
 
   try {
-    await loadLocalData();
+    await loadLocalData(generation);
+    if (generation !== bootstrapGeneration) return;
     store.setBootstrapReady(true);
     logRendererEvent({
       level: 'info',
@@ -91,6 +95,7 @@ async function doRunParentOSBootstrap(): Promise<void> {
       },
     });
   } catch (error) {
+    if (generation !== bootstrapGeneration) return;
     const failure = classifyParentOSBootstrapFailure(error);
     logRendererEvent({
       level: 'error',
@@ -120,9 +125,7 @@ async function loadPersistedActiveChildId(): Promise<string | null> {
   return null;
 }
 
-async function loadLocalData(): Promise<void> {
-  const store = useAppStore.getState();
-  store.clearLocalData();
+async function loadLocalData(generation: number): Promise<void> {
 
   // The current ParentOS product is local-first. Its database is scoped to the
   // OS app-data root, not to a Nimi account or App Access decision.
@@ -140,8 +143,9 @@ async function loadLocalData(): Promise<void> {
     return;
   }
 
-  useAppStore.getState().setFamilyId(familyId);
   const rows = await getChildren(familyId);
+  if (generation !== bootstrapGeneration) return;
+  useAppStore.getState().setFamilyId(familyId);
   const children = rows.map(mapChildRow);
   useAppStore.getState().setChildren(children);
   if (children.length > 0) {

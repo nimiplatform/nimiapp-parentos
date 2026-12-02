@@ -1,3 +1,4 @@
+import { journalObservationLabel } from './journal-page-helpers.js';
 import { useEffect, useState } from 'react';
 import { Button, DashedAddButton, DialogTitle, OverlayShell, StatusBadge, Surface, cn } from '@nimiplatform/kit/ui';
 import type { JournalTagInsertRow } from '../../bridge/sqlite-bridge.js';
@@ -56,7 +57,7 @@ export function AutoTagBar({ status, suggestion, selectedTags, selectedDimension
       <span className="shrink-0 text-[12px] text-[var(--nimi-action-primary-bg)]">✨</span>
       {selectedDimension !== suggestion.dimensionId && (
         <span className="parentos-radius-full bg-[color-mix(in_srgb,var(--nimi-action-primary-bg)_14%,transparent)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--nimi-action-primary-bg)]">
-          {i18nText('Journal.tagging.dimension', { dimension: dim.displayName })}
+          {i18nText('Journal.tagging.dimension', { dimension: journalObservationLabel(dim.displayName) })}
         </span>
       )}
       {suggestedTags.map((tag) => (
@@ -67,7 +68,7 @@ export function AutoTagBar({ status, suggestion, selectedTags, selectedDimension
               ? 'bg-[var(--nimi-action-primary-bg)] text-[var(--nimi-action-primary-text)]'
               : 'border border-[color-mix(in_srgb,var(--nimi-action-primary-bg)_30%,transparent)] bg-[var(--nimi-surface-card)] text-[var(--nimi-action-primary-bg)] hover:bg-[color-mix(in_srgb,var(--nimi-action-primary-bg)_8%,transparent)]',
           )}>
-          {tag}
+          {journalObservationLabel(tag)}
         </button>
       ))}
     </div>
@@ -238,7 +239,7 @@ export function SaveConfirmationModal({
             )}
             {selectedTags.map((tag) => (
               <StatusBadge key={tag} tone="neutral" className="parentos-radius-full px-2 py-0.5 text-[12px] text-[var(--nimi-text-primary)]">
-                {tag}
+                {journalObservationLabel(tag)}
               </StatusBadge>
             ))}
           </div>
@@ -278,7 +279,7 @@ export function SaveConfirmationModal({
             <span className="shrink-0 text-[12px] text-[var(--nimi-action-primary-bg)]">✨</span>
             {aiDim && selectedDimension !== aiSuggestion!.dimensionId && (
               <span className="parentos-radius-full bg-[color-mix(in_srgb,var(--nimi-action-primary-bg)_14%,transparent)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--nimi-action-primary-bg)]">
-                {i18nText('Journal.tagging.dimension', { dimension: aiDim.displayName })}
+                {i18nText('Journal.tagging.dimension', { dimension: journalObservationLabel(aiDim.displayName) })}
               </span>
             )}
             {aiSuggestion!.tags.map((tag) => (
@@ -289,7 +290,7 @@ export function SaveConfirmationModal({
                     ? 'bg-[var(--nimi-action-primary-bg)] text-[var(--nimi-action-primary-text)]'
                     : 'border border-[color-mix(in_srgb,var(--nimi-action-primary-bg)_30%,transparent)] bg-[var(--nimi-surface-card)] text-[var(--nimi-action-primary-bg)] hover:bg-[color-mix(in_srgb,var(--nimi-action-primary-bg)_8%,transparent)]',
                 )}>
-                {tag}
+                {journalObservationLabel(tag)}
               </button>
             ))}
           </div>

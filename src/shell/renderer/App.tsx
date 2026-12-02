@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NimiAccountControl } from '@nimiplatform/kit/auth/app';
+import { NimiConnectionTrigger } from '@nimiplatform/kit/auth/app';
 import { NimiAppChrome } from '@nimiplatform/kit/ui/app-chrome';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
@@ -13,6 +13,7 @@ import { ChildDirectoryBridge } from './features/settings/child-directory-bridge
 import { ReminderActivityBridge } from './features/reminders/reminder-activity-bridge.js';
 import { ParentOSNavigationProvider, useParentOSNavigation } from './app-shell/app-navigation.js';
 import { useAppStore } from './app-shell/app-store.js';
+import { useParentOSWebView } from './infra/web-workspace.js';
 import { isParentOSWebMode } from './infra/parentos-nimi-client.js';
 import appPackage from '../../../package.json';
 
@@ -31,6 +32,7 @@ function ParentOSFrame() {
   const hasChild = useAppStore(state => state.children.some(child => child.childId === state.activeChildId));
   const locale: 'zh' | 'en' = i18n.language.startsWith('zh') ? 'zh' : 'en';
   const webMode = isParentOSWebMode();
+  const webView = useParentOSWebView();
   return <div className="flex h-full min-h-0 flex-col overflow-hidden">
     <div className="flex shrink-0 items-center justify-between gap-3">
       <div className="min-w-0 flex-1">
@@ -40,12 +42,12 @@ function ParentOSFrame() {
       </div>
       {webMode ? (
         <div className="shrink-0 pr-3" data-testid="parentos-web-account-bar">
-          <NimiAccountControl language={locale} />
+          <NimiConnectionTrigger language={locale} variant="pill" />
         </div>
       ) : null}
     </div>
     <div className="relative min-h-0 flex-1 overflow-hidden [contain:layout]">
-      <AppBootstrapBoundary><ReminderActivityBridge /><ChildDirectoryBridge /><ShellLayout sidebarVisible={sidebarVisible}>
+      <AppBootstrapBoundary>{webView?.scope !== null && <><ReminderActivityBridge /><ChildDirectoryBridge /></>}<ShellLayout sidebarVisible={sidebarVisible}>
         <div data-testid="parentos-app-routed-surface" className="h-full"><AppRoutes /></div>
       </ShellLayout></AppBootstrapBoundary>
     </div>

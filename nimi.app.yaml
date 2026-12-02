@@ -77,10 +77,6 @@ metadata:
         default: assets/storefront/hero-banner.webp
         focal_point: { x: 0.80, y: 0.57 }
         alt: { zh: 午后光线落在亲子手账、压花和纸船上, en: Afternoon light falls across pressed flowers and a folded boat in a family album }
-      logo_mark:
-        default: assets/storefront/wordmark-zh.png
-        locales: { en: assets/storefront/wordmark-en.png }
-        alt: { zh: ParentOS 标志与成长底稿字标, en: ParentOS symbol and wordmark }
       showcase:
         - id: paper-boat
           kind: poster
@@ -104,6 +100,19 @@ metadata:
           alt: { zh: 门框上的两道铅笔印与实际生成的虚构身高记录曲线, en: Two pencil marks on a doorframe accompany the height chart from the fictional profile }
           default: assets/storefront/showcase/two-marks-zh.webp
           locales: { en: assets/storefront/showcase/two-marks-en.webp }
+        - id: paper-bridge
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          title: { zh: 纸桥成功的那一刻, en: When the paper bridge held }
+          caption:
+            zh: 在虚构家庭的网页随记里，记下小舟把蓝纸条对折、让小木车过桥的过程。家长确认的 AI 关键词随原文一同保存。
+            en: A fictional family records how folding a paper bridge helped a wooden car cross. The web journal keeps the original observation and the AI keywords the parent confirmed.
+          alt:
+            zh: 网页版成长随记显示蓝色纸桥观察和已确认的「反复实验」「拆解研究」关键词。
+            en: The web journal shows a saved observation about two paper cups and a bridge, with the confirmed fine-motor and hand-eye coordination tags.
+          default: assets/storefront/showcase/paper-bridge-zh.webp
+          locales: { en: assets/storefront/showcase/paper-bridge-en.webp }
 capability_contract_refs:
   - text.generate
   - audio.transcribe

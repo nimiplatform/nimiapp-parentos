@@ -39,7 +39,8 @@ ParentOS is available in both **Desktop (Windows x64 / macOS arm64)** and **Host
 1. Keep Nimi Home and your primary PC Runtime running online with your Nimi account bound and remote access enabled.
 2. Open the web edition, sign in with your Nimi account and connect to your primary PC. [ParentOS web edition](https://parentos.nimi.xyz/)
 3. For a first connection, open **Connections & access** in Nimi Home on that PC. Check the ParentOS website address and requested capabilities, then allow access.
-4. After closing or refreshing your browser, reconnect with the same account and primary PC to read back your saved family records.
+4. Refreshing restores your account session. Reconnect to the same primary PC to see your saved family records. If the connection drops, you can keep editing your journal draft and save it after reconnecting.
+5. Open the connection control in the top bar to see its status, reconnect manually or sign out of ParentOS. Signing out clears the current view and unsaved edits. Saved records remain on the primary PC.
 
 ---
 

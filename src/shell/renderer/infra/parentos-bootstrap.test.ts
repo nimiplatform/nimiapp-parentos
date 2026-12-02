@@ -69,6 +69,22 @@ describe('ParentOS app-owned data bootstrap', () => {
     });
   });
 
+  it('ignores a previous identity finishing hydration after sign-out', async () => {
+    let finish!: (rows: unknown[]) => void;
+    let started!: () => void;
+    const reading = new Promise<void>(resolve => { started = resolve; });
+    getFamilyMock.mockResolvedValue({ familyId: 'previous-family' });
+    getChildrenMock.mockImplementation(() => new Promise(resolve => { finish = resolve; started(); }));
+    const previous = runParentOSBootstrap();
+    await reading;
+    const { resetParentOSBootstrapState } = await import('./parentos-bootstrap.js');
+    resetParentOSBootstrapState();
+    finish([]);
+    await previous;
+    expect(useAppStore.getState().familyId).toBeNull();
+    expect(useAppStore.getState().bootstrapReady).toBe(false);
+  });
+
   it('hydrates family and child state from the app-owned database', async () => {
     getAppSettingMock.mockImplementation(async (key: string) => (
       key === 'activeChildId' ? 'child-2' : null

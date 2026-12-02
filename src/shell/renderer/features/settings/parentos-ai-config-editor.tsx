@@ -5,6 +5,7 @@ import type {
   NimiPortableAppAIConfigIntent,
 } from '@nimiplatform/kit/core/sdk-contract';
 import {
+  AppModelConfigSurface,
   ModelConfigAIConfigSurface,
   type ModelConfigCopy,
 } from '@nimiplatform/kit/features/model-config';
@@ -13,6 +14,8 @@ import {
   PARENTOS_AI_CAPABILITY_CONTRACTS,
   type ParentosAIConfigSnapshot,
 } from './parentos-ai-config.js';
+
+import type { NimiAppScope } from '@nimiplatform/kit/auth/app';
 
 const PARENTOS_APP_ID = 'nimi.parentos';
 
@@ -169,4 +172,12 @@ export function ParentosAIConfigEditor({
       className="mt-4"
     />
   );
+}
+
+
+export function ParentosWebAIConfigEditor({ scope }: { scope: NimiAppScope }) {
+  const { i18n } = useTranslation();
+  return <AppModelConfigSurface scope={scope} appId={PARENTOS_APP_ID}
+    capabilityContracts={PARENTOS_AI_CAPABILITY_CONTRACTS} language={i18n.language}
+    copy={useParentosModelConfigCopy()} />;
 }
