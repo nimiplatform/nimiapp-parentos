@@ -6,7 +6,7 @@ settings:
 
 overrides:
   '@nimiplatform/app-tools': file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-optional-context-r2/nimiplatform-app-tools-0.16.0-rc.36.tgz
-  '@nimiplatform/kit': file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-headless-r3/nimiplatform-kit-0.24.0-rc.31.tgz
+  '@nimiplatform/kit': file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-local-routes-r4/nimiplatform-kit-0.24.0-rc.31.tgz
   '@nimiplatform/sdk': file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-optional-context-r2/nimiplatform-sdk-0.24.0-rc.19.tgz
   '@nimiplatform/kit-protected-local-darwin-arm64': file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-c095cf051/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.31.tgz
 
@@ -15,8 +15,8 @@ importers:
   .:
     dependencies:
       '@nimiplatform/kit':
-        specifier: file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-headless-r3/nimiplatform-kit-0.24.0-rc.31.tgz
-        version: file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-headless-r3/nimiplatform-kit-0.24.0-rc.31.tgz(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(electron@45.4.1)(react-dom@19.2.6(react@19.2.6))(react-i18next@17.0.16(i18next@26.4.4(typescript@5.9.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.9.3))(react@19.2.6)(sharp@0.35.5(@types/node@25.9.1))
+        specifier: file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-local-routes-r4/nimiplatform-kit-0.24.0-rc.31.tgz
+        version: file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-local-routes-r4/nimiplatform-kit-0.24.0-rc.31.tgz(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(electron@45.4.1)(react-dom@19.2.6(react@19.2.6))(react-i18next@17.0.16(i18next@26.4.4(typescript@5.9.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.9.3))(react@19.2.6)(sharp@0.35.5(@types/node@25.9.1))
       '@nimiplatform/sdk':
         specifier: file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-optional-context-r2/nimiplatform-sdk-0.24.0-rc.19.tgz
         version: file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-optional-context-r2/nimiplatform-sdk-0.24.0-rc.19.tgz(@grpc/grpc-js@1.14.7)
@@ -854,8 +854,8 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
-  '@nimiplatform/kit@file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-headless-r3/nimiplatform-kit-0.24.0-rc.31.tgz':
-    resolution: {integrity: sha512-9NRC+avXOFrtgQY8xw7Pa8taCtBrodx9IYbAdUGjwaCO1TRcLvJ2WRZkL8yW700pLa/TmG5k3CeU2Q/zZkyQvA==, tarball: file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-headless-r3/nimiplatform-kit-0.24.0-rc.31.tgz}
+  '@nimiplatform/kit@file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-local-routes-r4/nimiplatform-kit-0.24.0-rc.31.tgz':
+    resolution: {integrity: sha512-MTWRN6FGJ1fl5aLId3/a/1KFaLPQS2NYxixPGeFhS6i31BKWCoL3xVL+mOoHsx6FDF/Efmu5LGQQ3mQwSWLKuA==, tarball: file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-local-routes-r4/nimiplatform-kit-0.24.0-rc.31.tgz}
     version: 0.24.0-rc.31
     peerDependencies:
       '@capacitor/app': ^8.0.0
@@ -4288,7 +4288,7 @@ snapshots:
   '@nimiplatform/kit-protected-local-darwin-arm64@file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-c095cf051/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.31.tgz':
     optional: true
 
-  '@nimiplatform/kit@file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-headless-r3/nimiplatform-kit-0.24.0-rc.31.tgz(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(electron@45.4.1)(react-dom@19.2.6(react@19.2.6))(react-i18next@17.0.16(i18next@26.4.4(typescript@5.9.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.9.3))(react@19.2.6)(sharp@0.35.5(@types/node@25.9.1))':
+  '@nimiplatform/kit@file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-local-routes-r4/nimiplatform-kit-0.24.0-rc.31.tgz(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(electron@45.4.1)(react-dom@19.2.6(react@19.2.6))(react-i18next@17.0.16(i18next@26.4.4(typescript@5.9.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.9.3))(react@19.2.6)(sharp@0.35.5(@types/node@25.9.1))':
     dependencies:
       '@grpc/grpc-js': 1.14.7
       '@nimiplatform/sdk': file:../../nimi/.nimi/local/pc-wave-tarballs/web-1b-optional-context-r2/nimiplatform-sdk-0.24.0-rc.19.tgz(@grpc/grpc-js@1.14.7)
