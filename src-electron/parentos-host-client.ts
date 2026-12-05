@@ -65,6 +65,7 @@ type SidecarResponse = SidecarReadyResponse | SidecarResultResponse | SidecarErr
 
 export function createParentOSHostClient(input: {
   readonly appRoot: string;
+  readonly productionBundle: boolean;
   readonly storageRoots: ParentOSHostStorageRoots;
 }): ParentOSHostClient {
   let child: ChildProcessWithoutNullStreams | undefined;
@@ -87,7 +88,7 @@ export function createParentOSHostClient(input: {
   }
 
   async function startSidecar(): Promise<void> {
-    const hostBin = await resolveParentOSHostBinaryPath(input.appRoot);
+    const hostBin = await resolveParentOSHostBinaryPath(input.appRoot, input.productionBundle);
     const nextChild = spawn(hostBin, [], {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
@@ -389,13 +390,13 @@ function parseSidecarResponse(line: string): SidecarResponse {
   return { protocolVersion, kind: 'error', id, error: errorRecord as SidecarErrorResponse['error'] };
 }
 
-export async function resolveParentOSHostBinaryPath(appRoot: string): Promise<string> {
+export async function resolveParentOSHostBinaryPath(appRoot: string, productionBundle: boolean): Promise<string> {
   const override = normalizeText(process.env.NIMI_PARENTOS_HOST_BIN);
-  if (!app.isPackaged && override) {
+  if (!productionBundle && override) {
     return requireExecutablePath(path.resolve(override), 'NIMI_PARENTOS_HOST_BIN');
   }
   const binaryName = process.platform === 'win32' ? 'parentos_host.exe' : 'parentos_host';
-  if (app.isPackaged) {
+  if (productionBundle) {
     return requireExecutablePath(
       path.join(process.resourcesPath, 'bin', binaryName),
       'packaged ParentOS Electron resources',

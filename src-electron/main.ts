@@ -62,7 +62,7 @@ async function bootstrapElectron(): Promise<void> {
   if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(nativeAppIconPath);
   const storageRoots = resolveParentOSStorageRoots();
   bootLog(`bootstrap:storage:${storageRoots.projectionRef}`);
-  const hostClient = createParentOSHostClient({ appRoot, storageRoots });
+  const hostClient = createParentOSHostClient({ appRoot, storageRoots, productionBundle: IS_PRODUCTION_BUNDLE });
   app.once('before-quit', () => hostClient.close());
 
   registerNimiElectronAppBridge({
