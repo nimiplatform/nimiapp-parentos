@@ -87,8 +87,8 @@ test('ParentOS manifest declares the standalone App Access contract', async () =
   assert.deepEqual(document.carriers, ['native', 'web']);
   assert.equal(document.access_mode, 'auth-required');
   assert.equal(document.build.output_dir, 'dist-web');
-  assert.equal(document.build.build_command, 'pnpm run build:web:release');
-  assert.equal(document.build.targets.web.build_command, 'pnpm run build:web:release');
+  assert.equal(document.build.build_command, 'pnpm run build:web');
+  assert.equal(document.build.targets.web.build_command, 'pnpm run build:web');
   assert.equal(document.build.targets.web.payload_path, 'dist-web');
   assert.equal(document.build.targets['windows-x86_64'].build_command, 'pnpm run build:electron:package');
   assert.equal(document.build.targets['macos-aarch64'].build_command, 'pnpm run build:electron:package');

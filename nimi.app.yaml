@@ -31,11 +31,11 @@ ai_slots:
     required: false
 build:
   output_dir: dist-web
-  build_command: pnpm run build:web:release
+  build_command: pnpm run build:web
   test_command: pnpm run test
   targets:
     web:
-      build_command: pnpm run build:web:release
+      build_command: pnpm run build:web
       payload_path: dist-web
       runtime_entry: payload/index.html
     windows-x86_64:

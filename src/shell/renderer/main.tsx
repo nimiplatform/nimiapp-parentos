@@ -20,7 +20,7 @@ createRoot(document.getElementById('root')!).render(
         session={desktopSession}
         appId="nimi.parentos"
         displayName="ParentOS"
-        accessMode="guest-preview"
+        accessMode="auth-required"
         surfaceTone="light"
       >
         <App />
