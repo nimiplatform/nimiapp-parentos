@@ -1,12 +1,51 @@
+schema_version: 2
 app_id: nimi.parentos
 public_slug: parentos
-display_name: ParentOS
-version: 0.1.12
 profile: standalone
 manifest_role: submitted-input
+carriers:
+  - native
+  - web
+locales:
+  en:
+    display_name: ParentOS
+    summary: Bring everyday observations, stage reminders and measurements into each child’s own record. Desktop stores its records locally. The web edition connects to your online primary PC.
+  zh:
+    display_name: ParentOS 成长底稿
+    summary: 把日常观察、阶段提醒和一次次测量整理到孩子自己的档案里。桌面端保存在本机；网页端需要连接在线的主电脑。
+surface_tone: auto
+access_mode: auth-required
 app_access:
   - runtime.consume
   - app.activity
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Text generation
+    description: Growth Advisor conversations, periodic report summaries, journal tag suggestions, and profile summaries.
+    required: false
+  - slot_id: speech
+    capability_contract: audio.transcribe
+    label: Audio transcription
+    description: Voice note transcription in Growth Journal.
+    required: false
+build:
+  output_dir: dist-web
+  build_command: pnpm run build:web:release
+  test_command: pnpm run test
+  targets:
+    web:
+      build_command: pnpm run build:web:release
+      payload_path: dist-web
+      runtime_entry: payload/index.html
+    windows-x86_64:
+      build_command: pnpm run build:electron:package
+      payload_path: dist-electron-package/nimiapp-parentos-shell-win32-x64
+      runtime_entry: payload/nimiapp-parentos-shell.exe
+    macos-aarch64:
+      build_command: pnpm run build:electron:package
+      payload_path: dist-electron-package/nimiapp-parentos-shell-darwin-arm64
+      runtime_entry: payload/nimiapp-parentos-shell.app/Contents/MacOS/nimiapp-parentos-shell
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:1426
@@ -17,7 +56,6 @@ local_development:
       redirect_uri: https://127.0.0.1:4426/
       client_id: nimi.parentos.web.dev
 metadata:
-  summary: 记录孩子的成长与家庭观察，整理成长档案和阶段提醒。
   icon: src-tauri/icons/icon.png
   release_notes: RELEASE_NOTES.md
   author: Nimi Platform
@@ -25,7 +63,7 @@ metadata:
   support_url: https://github.com/nimiplatform/nimiapp-parentos/issues
   storefront:
     schema_version: 2
-    default_locale: zh
+    default_locale: en
     primary_genre: lifestyle
     secondary_genres: []
     tag_ids: [family, notes, local-first]
@@ -33,27 +71,8 @@ metadata:
       accent_color: '#466884'
       surface_tone: light
     locales:
-      zh:
-        display_name: ParentOS 成长底稿
-        tagline: 记下今天的小事，回看孩子怎样长大。
-        summary: 把日常观察、阶段提醒和一次次测量整理到孩子自己的档案里。桌面端保存在本机；网页端需要连接在线的主电脑。
-        highlights:
-          - id: keep-a-moment
-            title: 留住第一次
-            description: 写下当时看到的动作和说过的话，为想再看到的随记加上标题、放进珍藏。
-            showcase_id: paper-boat
-          - id: follow-growth
-            title: 比一比上次的铅笔印
-            description: 按日期记录身高与体重，在曲线和历史记录中一起回看。
-            showcase_id: two-marks
-          - id: next-up
-            title: 每个孩子有自己的时间线
-            description: 切换孩子档案，查看这个阶段的提醒、近期记录和接下来的待办。
       en:
-        display_name: ParentOS
         tagline: Keep the little things that show how a child grows.
-        summary: Bring everyday observations, stage reminders and measurements into each child’s own record. Desktop stores its records locally. The web edition connects to your online primary PC.
-        introduction_file: NIMI_APP.en.md
         highlights:
           - id: keep-a-moment
             title: Remember a first
@@ -66,6 +85,20 @@ metadata:
           - id: next-up
             title: A timeline for each child
             description: Switch profiles to see observations, reminders and upcoming tasks for that child.
+      zh:
+        tagline: 记下今天的小事，回看孩子怎样长大。
+        highlights:
+          - id: keep-a-moment
+            title: 留住第一次
+            description: 写下当时看到的动作和说过的话，为想再看到的随记加上标题、放进珍藏。
+            showcase_id: paper-boat
+          - id: follow-growth
+            title: 比一比上次的铅笔印
+            description: 按日期记录身高与体重，在曲线和历史记录中一起回看。
+            showcase_id: two-marks
+          - id: next-up
+            title: 每个孩子有自己的时间线
+            description: 切换孩子档案，查看这个阶段的提醒、近期记录和接下来的待办。
     media:
       capsule_wide:
         default: assets/storefront/capsule-wide.webp
@@ -87,8 +120,8 @@ metadata:
             zh: 在虚构孩子档案中，把小舟折船时换了个角度的小动作写成随记，用「第一只蓝纸船」为题加入珍藏。画面摘录的是实际保存的文字。
             en: In a fictional profile, a parent records how the child turned the paper and tried again. The saved entry, shown here, became a keepsake called “The first paper boat.”
           alt: { zh: 蓝纸船和从桌面版成长随记截取的虚构示例文字, en: A blue paper boat beside a fictional observation saved in the desktop journal }
-          default: assets/storefront/showcase/paper-boat-zh.webp
-          locales: { en: assets/storefront/showcase/paper-boat-en.webp }
+          default: assets/storefront/showcase/paper-boat-en.webp
+          locales: { zh: assets/storefront/showcase/paper-boat-zh.webp }
         - id: two-marks
           kind: poster
           target_carrier: desktop
@@ -98,8 +131,8 @@ metadata:
             zh: 在同一虚构档案中，分别记下 9 月的 105 cm 和 11 月的 106.1 cm。图中是这两次示例测量在桌面版生成的曲线。
             en: Two fictional measurements, 105 cm in September and 106.1 cm in November, appear together in the chart from the desktop app.
           alt: { zh: 门框上的两道铅笔印与实际生成的虚构身高记录曲线, en: Two pencil marks on a doorframe accompany the height chart from the fictional profile }
-          default: assets/storefront/showcase/two-marks-zh.webp
-          locales: { en: assets/storefront/showcase/two-marks-en.webp }
+          default: assets/storefront/showcase/two-marks-en.webp
+          locales: { zh: assets/storefront/showcase/two-marks-zh.webp }
         - id: paper-bridge
           kind: poster
           target_carrier: hosted-web
@@ -111,12 +144,8 @@ metadata:
           alt:
             zh: 网页版成长随记显示蓝色纸桥观察和已确认的「反复实验」「拆解研究」关键词。
             en: The web journal shows a saved observation about two paper cups and a bridge, with the confirmed fine-motor and hand-eye coordination tags.
-          default: assets/storefront/showcase/paper-bridge-zh.webp
-          locales: { en: assets/storefront/showcase/paper-bridge-en.webp }
-capability_contract_refs:
-  - text.generate
-  - audio.transcribe
-required_standardized_feature_refs: []
+          default: assets/storefront/showcase/paper-bridge-en.webp
+          locales: { zh: assets/storefront/showcase/paper-bridge-zh.webp }
 safety_profile:
   intended_audience: adult
   content_descriptors: []
