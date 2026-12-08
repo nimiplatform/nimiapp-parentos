@@ -815,6 +815,7 @@
       "notSupportedHint": "Configurable image understanding is not available yet, so this feature cannot be enabled manually.",
       "routeLocal": "Local model",
       "routeCloud": "Cloud model",
+      "routeExternal": "Local service",
       "advisor": "Growth advisor",
       "report": "Report narrative",
       "journalTagging": "Journal smart tagging",

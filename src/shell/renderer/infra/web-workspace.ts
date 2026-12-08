@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { NimiAppWebView } from '@nimiplatform/kit/auth/app';
+import type { NimiAppWebView } from '@nimiplatform/app-shell';
 
 /** Undefined on Desktop; a retained Web view temporarily has no Runtime scope. */
 export const ParentOSWebView = createContext<NimiAppWebView | undefined>(undefined);

@@ -1,6 +1,6 @@
 import { createNimiClient, type NimiAppRuntimeClient } from '@nimiplatform/sdk';
 import type { NimiCurrentUserDisplay, NimiLocalAppClient } from '@nimiplatform/sdk/app';
-import type { NimiAppSession } from '@nimiplatform/kit/auth/app';
+import type { NimiAppSession, NimiAppSessionSnapshot, NimiShellElement } from '@nimiplatform/app-shell';
 import {
   createNimiLocalAppStandardShellSurface,
   hasNimiShellRuntime,
@@ -10,35 +10,61 @@ export type ParentOSNimiClient = NimiLocalAppClient | NimiAppRuntimeClient;
 
 let parentOSNimiClient: NimiLocalAppClient | null = null;
 let parentOSWebSession: NimiAppSession | null = null;
+let parentOSWebShell: NimiShellElement | null = null;
+let parentOSWebMode = false;
 
 export function setParentOSNimiClient(client: NimiLocalAppClient | null): void {
   parentOSNimiClient = client;
 }
 
+export function setParentOSWebMode(enabled: boolean): void {
+  parentOSWebMode = enabled;
+}
+
 export function bindParentOSWebSession(session: NimiAppSession | null): void {
   parentOSWebSession = session;
+  if (session !== null) {
+    parentOSWebMode = true;
+  }
+}
+
+export function bindParentOSWebShell(shell: NimiShellElement | null): void {
+  parentOSWebShell = shell;
+  parentOSWebSession = shell?.session ?? null;
+  if (shell !== null) {
+    parentOSWebMode = true;
+  }
 }
 
 export function getParentOSWebSession(): NimiAppSession | null {
-  return parentOSWebSession;
+  return parentOSWebShell?.session ?? parentOSWebSession;
+}
+
+export function getParentOSWebSnapshot(): NimiAppSessionSnapshot | null {
+  if (parentOSWebShell) {
+    return parentOSWebShell.snapshot;
+  }
+  return parentOSWebSession?.getSnapshot() ?? null;
 }
 
 export function isParentOSWebMode(): boolean {
-  return parentOSWebSession !== null;
+  return parentOSWebMode || parentOSWebShell !== null || parentOSWebSession !== null;
 }
 
 export function hasParentOSNimiClient(): boolean {
-  if (parentOSWebSession) {
-    const runtime = parentOSWebSession.getSnapshot().runtime;
-    return runtime.status === 'connected' && !runtime.scope.signal.aborted;
+  if (isParentOSWebMode()) {
+    const snapshot = getParentOSWebSnapshot();
+    const runtime = snapshot?.runtime;
+    return runtime?.status === 'connected' && !runtime.scope.signal.aborted;
   }
   return parentOSNimiClient !== null;
 }
 
 export function getParentOSNimiClient(): ParentOSNimiClient {
-  if (parentOSWebSession) {
-    const runtime = parentOSWebSession.getSnapshot().runtime;
-    if (runtime.status !== 'connected') {
+  if (isParentOSWebMode()) {
+    const snapshot = getParentOSWebSnapshot();
+    const runtime = snapshot?.runtime;
+    if (!runtime || runtime.status !== 'connected') {
       throw Object.assign(
         new Error('ParentOS Web session is not connected to a primary PC Runtime.'),
         { reasonCode: 'runtime-disconnected' },
@@ -54,9 +80,9 @@ export function getParentOSNimiClient(): ParentOSNimiClient {
 }
 
 export async function getParentOSCurrentUser(): Promise<NimiCurrentUserDisplay | null> {
-  if (parentOSWebSession) {
-    const identity = parentOSWebSession.getSnapshot().identity;
-    if (identity.status !== 'signed-in' || !identity.user) {
+  if (isParentOSWebMode()) {
+    const identity = getParentOSWebSnapshot()?.identity;
+    if (!identity || identity.status !== 'signed-in' || !identity.user) {
       return null;
     }
     return {
@@ -72,22 +98,35 @@ export async function getParentOSCurrentUser(): Promise<NimiCurrentUserDisplay |
 }
 
 export function subscribeParentOSSessionInvalidated(listener: () => void): () => void {
-  if (parentOSWebSession) {
-    const session = parentOSWebSession;
+  if (isParentOSWebMode()) {
     const readKey = () => {
-      const snapshot = session.getSnapshot();
+      const snapshot = getParentOSWebSnapshot();
+      if (!snapshot) return '|';
       const identityKey = snapshot.identity.status === 'signed-in' ? snapshot.identity.viewKey : '';
       const runtimeKey = snapshot.runtime.status === 'connected' ? snapshot.runtime.scope.viewKey : '';
       return `${identityKey}|${runtimeKey}`;
     };
     let previousKey = readKey();
-    return session.subscribe(() => {
+    const onChange = () => {
       const nextKey = readKey();
       if (nextKey !== previousKey) {
         previousKey = nextKey;
         listener();
       }
-    });
+    };
+    if (parentOSWebShell) {
+      const shell = parentOSWebShell;
+      shell.addEventListener('nimi:state-change', onChange);
+      shell.addEventListener('nimi:revoked', onChange);
+      return () => {
+        shell.removeEventListener('nimi:state-change', onChange);
+        shell.removeEventListener('nimi:revoked', onChange);
+      };
+    }
+    if (parentOSWebSession) {
+      return parentOSWebSession.subscribe(onChange);
+    }
+    return () => {};
   }
   return window.parentOSHost?.onSessionInvalidated(listener) ?? (() => {});
 }

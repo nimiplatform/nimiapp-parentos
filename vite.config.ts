@@ -1,8 +1,9 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { nimiAppVitePlugin } from '@nimiplatform/app-tools/vite';
 
 const require = createRequire(import.meta.url);
 
@@ -17,7 +18,7 @@ function isNodePackage(normalizedId: string, packageName: string): boolean {
   );
 }
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
   return {
     root: path.resolve(__dirname, 'src/shell/renderer'),
     envDir: __dirname,
@@ -66,6 +67,11 @@ export default defineConfig(() => {
       ],
     },
     plugins: [
+      nimiAppVitePlugin({
+        root: __dirname,
+        env: { ...loadEnv(mode, __dirname, ''), ...process.env },
+        credentialMode: 'same-origin-cookie',
+      }),
       react(),
       tailwindcss(),
     ],
@@ -113,6 +119,7 @@ export default defineConfig(() => {
 
             const isNimiSdk = normalizedId.includes('/node_modules/@nimiplatform/sdk/');
             const isNimiKit = normalizedId.includes('/node_modules/@nimiplatform/kit/');
+            const isNimiAppShell = normalizedId.includes('/node_modules/@nimiplatform/app-shell/');
             if (isNimiSdk && normalizedId.includes('/dist/core-generated/runtime-protobuf/google/')) {
               return 'sdk-runtime-google-generated';
             }
@@ -125,7 +132,7 @@ export default defineConfig(() => {
             if (isNimiSdk) {
               return 'sdk-client';
             }
-            if (isNimiKit) {
+            if (isNimiKit || isNimiAppShell) {
               return 'vendor-platform';
             }
             if (normalizedId.includes('/features/profile/generated/lms-slices/')) {

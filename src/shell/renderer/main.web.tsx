@@ -1,72 +1,133 @@
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { NimiAppAccessGate, NimiAppSessionProvider } from '@nimiplatform/kit/auth/app';
-import { createWebNimiAppSession, type NimiRemoteAppConfig } from '@nimiplatform/kit/auth/app/web';
+import {
+  waitForNimiShell,
+  type NimiAppSessionSnapshot,
+  type NimiAppWebView,
+  type NimiShellElement,
+} from '@nimiplatform/app-shell';
 import { WebTheme } from './app-shell/web-theme.js';
 import { App } from './App.js';
 import { bindParentOSShellCommandExecutor } from './bridge/shell-command.js';
 import { createParentOSWebStorageController } from './bridge/web-storage-backend.js';
 import { resetParentOSBootstrapState } from './infra/parentos-bootstrap.js';
-import { bindParentOSWebSession } from './infra/parentos-nimi-client.js';
+import {
+  bindParentOSWebShell,
+  setParentOSWebMode,
+} from './infra/parentos-nimi-client.js';
 import { installParentosGlobalErrorLogging } from './infra/telemetry/renderer-log.js';
 import { ParentOSWebView } from './infra/web-workspace.js';
-import iconUrl from '../../../src-tauri/icons/icon.png';
 import './styles.css';
 
-declare const __NIMI_APP_WEB_CONFIG__: NimiRemoteAppConfig;
-
-function resolveGateLanguage(): 'zh' | 'en' {
-  if (typeof navigator !== 'undefined' && typeof navigator.language === 'string') {
-    return navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+function deriveWebView(snapshot: NimiAppSessionSnapshot): NimiAppWebView | null {
+  if (snapshot.webView) {
+    return snapshot.webView;
   }
-  return 'zh';
+  if (snapshot.identity.status === 'signed-in' && snapshot.runtime.status === 'connected') {
+    return {
+      viewKey: snapshot.runtime.scope.viewKey,
+      scope: snapshot.runtime.scope,
+    };
+  }
+  return null;
+}
+
+function ParentOSWebShellRoot({
+  webStorage,
+}: {
+  readonly webStorage: ReturnType<typeof createParentOSWebStorageController>;
+}) {
+  const [webView, setWebView] = useState<NimiAppWebView | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let attachedShell: NimiShellElement | null = null;
+    let identityKey: string | undefined;
+    let boundScope: AbortSignal | undefined;
+
+    const syncFromShell = (shell: NimiShellElement) => {
+      if (controller.signal.aborted) return;
+      const snapshot = shell.snapshot;
+      const nextIdentity = snapshot.identity.status === 'signed-in' ? snapshot.identity.viewKey : undefined;
+      const scope = snapshot.runtime.status === 'connected' ? snapshot.runtime.scope : null;
+      if (identityKey !== nextIdentity) {
+        resetParentOSBootstrapState();
+      }
+      if (identityKey !== nextIdentity || boundScope !== scope?.signal) {
+        identityKey = nextIdentity;
+        boundScope = scope?.signal;
+        webStorage.bindScope(scope ? { assets: scope.client.storage.assets, signal: scope.signal } : null);
+      }
+      setWebView(deriveWebView(snapshot));
+    };
+
+    const onShellEvent = () => {
+      if (attachedShell) {
+        syncFromShell(attachedShell);
+      }
+    };
+
+    void waitForNimiShell({ signal: controller.signal })
+      .then((shell) => {
+        if (controller.signal.aborted) return;
+        attachedShell = shell;
+        bindParentOSWebShell(shell);
+        shell.addEventListener('nimi:state-change', onShellEvent);
+        shell.addEventListener('nimi:scope-change', onShellEvent);
+        shell.addEventListener('nimi:disconnected', onShellEvent);
+        shell.addEventListener('nimi:revoked', onShellEvent);
+        syncFromShell(shell);
+      })
+      .catch(() => {
+        // Host shell wait aborted or timed out; host shell surfaces its own gate/error state.
+      });
+
+    return () => {
+      controller.abort();
+      if (attachedShell) {
+        attachedShell.removeEventListener('nimi:state-change', onShellEvent);
+        attachedShell.removeEventListener('nimi:scope-change', onShellEvent);
+        attachedShell.removeEventListener('nimi:disconnected', onShellEvent);
+        attachedShell.removeEventListener('nimi:revoked', onShellEvent);
+        attachedShell = null;
+      }
+      bindParentOSWebShell(null);
+      webStorage.bindScope(null);
+    };
+  }, [webStorage]);
+
+  if (!webView) {
+    return null;
+  }
+
+  return (
+    <ParentOSWebView.Provider key={webView.viewKey} value={webView}>
+      <App />
+    </ParentOSWebView.Provider>
+  );
 }
 
 function mountParentOSWeb() {
   installParentosGlobalErrorLogging();
-  const session = createWebNimiAppSession(__NIMI_APP_WEB_CONFIG__);
+  setParentOSWebMode(true);
   const webStorage = createParentOSWebStorageController();
-  bindParentOSWebSession(session);
   bindParentOSShellCommandExecutor(webStorage.executor);
-
-  let identityKey: string | undefined;
-  let boundScope: AbortSignal | undefined;
-  const syncScope = () => {
-    const snapshot = session.getSnapshot();
-    const nextIdentity = snapshot.identity.status === 'signed-in' ? snapshot.identity.viewKey : undefined;
-    const scope = snapshot.runtime.status === 'connected' ? snapshot.runtime.scope : null;
-    if (identityKey === nextIdentity && boundScope === scope?.signal) return;
-    if (identityKey !== nextIdentity) resetParentOSBootstrapState();
-    identityKey = nextIdentity;
-    boundScope = scope?.signal;
-    webStorage.bindScope(scope ? { assets: scope.client.storage.assets, signal: scope.signal } : null);
-  };
-
-  const unsubscribe = session.subscribe(syncScope);
-  syncScope();
 
   const root = createRoot(document.getElementById('root')!);
   root.render(
     <StrictMode>
       <WebTheme>
-        <NimiAppSessionProvider session={session}>
-          <NimiAppAccessGate title="ParentOS" language={resolveGateLanguage()} retainWebView externalAccountControl
-            webApp={{ iconUrl, description: resolveGateLanguage() === 'zh' ? '记下今天的小事，回看孩子怎样长大。' : 'Keep the little things that show how a child grows.', introductionUrl: 'https://nimi.ai/apps/parentos' }}>
-            {view => <ParentOSWebView.Provider key={view.viewKey} value={view}><App /></ParentOSWebView.Provider>}
-          </NimiAppAccessGate>
-        </NimiAppSessionProvider>
+        <ParentOSWebShellRoot webStorage={webStorage} />
       </WebTheme>
     </StrictMode>,
   );
 
-  void session.start();
   return () => {
-    unsubscribe();
-    session.dispose();
     root.unmount();
     webStorage.reset();
     bindParentOSShellCommandExecutor(null);
-    bindParentOSWebSession(null);
+    bindParentOSWebShell(null);
+    setParentOSWebMode(false);
     resetParentOSBootstrapState();
   };
 }

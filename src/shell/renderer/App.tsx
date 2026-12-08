@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NimiConnectionTrigger } from '@nimiplatform/kit/auth/app';
 import { NimiAppChrome } from '@nimiplatform/kit/ui/app-chrome';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
@@ -40,11 +39,9 @@ function ParentOSFrame() {
           navigation={owner.navigation} navigationEnabled={ready}
           sidebar={ready && hasChild ? { visible: sidebarVisible, onVisibleChange: setSidebarVisible } : undefined} />
       </div>
-      {webMode ? (
-        <div className="shrink-0 pr-3" data-testid="parentos-web-account-bar">
-          <NimiConnectionTrigger language={locale} variant="pill" />
-        </div>
-      ) : null}
+      <div className="shrink-0 pr-3" data-testid={webMode ? 'parentos-web-account-bar' : 'parentos-account-bar'}>
+        <nimi-status-pill variant="compact" align="end" />
+      </div>
     </div>
     <div className="relative min-h-0 flex-1 overflow-hidden [contain:layout]">
       <AppBootstrapBoundary>{webView?.scope !== null && <><ReminderActivityBridge /><ChildDirectoryBridge /></>}<ShellLayout sidebarVisible={sidebarVisible}>

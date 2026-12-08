@@ -1,7 +1,8 @@
 import {
   getParentOSNimiClient,
-  getParentOSWebSession,
+  getParentOSWebSnapshot,
   hasParentOSNimiClient,
+  isParentOSWebMode,
 } from './parentos-nimi-client.js';
 
 // Three independent facts stay independent: the App keeps running, Nimi access
@@ -49,9 +50,16 @@ function postureFromError(error: unknown): ParentosNimiAccessPosture {
 }
 
 export async function probeParentosNimiAccess(): Promise<ParentosNimiAccessPosture> {
-  const webSession = getParentOSWebSession();
-  if (webSession) {
-    const snapshot = webSession.getSnapshot();
+  if (isParentOSWebMode()) {
+    const snapshot = getParentOSWebSnapshot();
+    if (!snapshot) {
+      return {
+        state: 'unavailable',
+        reasonCode: 'runtime-disconnected',
+        actionHint: 'reconnect_primary_runtime',
+        retryable: true,
+      };
+    }
     if (snapshot.runtime.status === 'connected' && !snapshot.runtime.scope.signal.aborted) {
       return {
         state: 'ready',

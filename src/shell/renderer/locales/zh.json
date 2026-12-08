@@ -815,6 +815,7 @@
       "notSupportedHint": "当前版本暂未开放图片理解能力配置，无法手动开启。",
       "routeLocal": "本地模型",
       "routeCloud": "云端模型",
+      "routeExternal": "本地服务",
       "advisor": "成长顾问",
       "report": "成长报告叙述",
       "journalTagging": "日记智能标记",

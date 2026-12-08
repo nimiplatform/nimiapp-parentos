@@ -8,6 +8,7 @@ import {
 import {
   requireParentosAIConfigCapability,
   PARENTOS_TEXT_CAPABILITY_CONTRACT,
+  PARENTOS_TEXT_SLOT_ID,
 } from './parentos-ai-config.js';
 
 // Conversation surfaces use the protected Local App text turn so prior
@@ -132,6 +133,7 @@ export async function runParentosTextTurn(input: ParentosTextTurnInput): Promise
   let subscription: NimiLocalAppSubscription<NimiLocalAppTextTurnEvent>;
   try {
     subscription = await getParentOSNimiClient().ai.text.streamTurn({
+      selection: { slotId: PARENTOS_TEXT_SLOT_ID },
       messages: messages.map((message) => ({ role: message.role, text: message.text })),
       temperature: clampNumber(input.defaults?.temperature, 0.5, 0, 2),
       topP: clampNumber(input.defaults?.topP, 1, 0, 1),

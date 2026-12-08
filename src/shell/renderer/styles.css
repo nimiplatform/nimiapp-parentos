@@ -1,19 +1,16 @@
 @import "@nimiplatform/kit/ui/styles.css";
 @import "@nimiplatform/kit/ui/themes/light.css";
 @import "@nimiplatform/kit/ui/themes/dark.css";
-@import "@nimiplatform/kit/ui/themes/nimi-accent.css";
 @import 'tailwindcss';
 
 @source "../../../node_modules/@nimiplatform/kit";
 
-/* ParentOS global accent override: the kit "nimi-accent" pack ships a teal
- * accent (#45B8D6, seen on form save buttons) with dark (#111827) labels;
- * ParentOS standardizes on the dashboard "record one" blue (#36adf2) with
- * white labels. These unlayered rules beat the kit's layered accent theme
- * and its :root aliases regardless of import order. Aliases like
- * --nimi-accent resolve their var() at definition time, so each must be
+/* ParentOS global accent override: ParentOS standardizes on the dashboard
+ * "record one" blue (#36adf2) with white labels. These unlayered :root rules
+ * override the kit's layered theme tokens regardless of import order. Aliases
+ * like --nimi-accent resolve their var() at definition time, so each must be
  * overridden explicitly. */
-:root[data-nimi-accent="nimi-accent"] {
+:root {
   --nimi-surface-active: rgba(54, 173, 242, 0.16);
   --nimi-action-primary-bg: #36adf2;
   --nimi-action-primary-bg-hover: #22a5f1;
@@ -23,13 +20,11 @@
   --nimi-sidebar-item-hover: rgba(54, 173, 242, 0.08);
   --nimi-field-focus: #36adf2;
   --nimi-focus-ring-color: rgba(54, 173, 242, 0.28);
-}
-
-:root {
   --nimi-accent: #36adf2;
   --nimi-accent-hover: #22a5f1;
   --nimi-accent-soft: rgba(54, 173, 242, 0.14);
   --nimi-accent-onAccent: #ffffff;
+  --nimi-shell-accent: #36adf2;
 }
 
 .parentos-radius-sm {

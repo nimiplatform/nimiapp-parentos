@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from 'lucide-react';
-import { NimiAccountControl } from '@nimiplatform/kit/auth/app';
 import { Surface, SegmentedControl, buttonVariants, cn, nimiToast } from '@nimiplatform/kit/ui';
 import { version } from '../../../../../package.json';
 import type { NimiCurrentUserDisplay } from '@nimiplatform/sdk/app';
@@ -252,7 +251,7 @@ export default function SettingsPage() {
             </div>
             {isParentOSWebMode() ? (
               <div className="ml-auto shrink-0">
-                <NimiAccountControl language={currentLanguage === 'zh' ? 'zh' : 'en'} />
+                <nimi-status-pill variant="compact" align="end" />
               </div>
             ) : null}
           </Surface>

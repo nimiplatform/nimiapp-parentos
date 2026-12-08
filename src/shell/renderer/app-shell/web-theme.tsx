@@ -8,5 +8,5 @@ function subscribeTheme(onChange: () => void) {
 }
 export function WebTheme({ children }: { children: ReactNode }) {
   const dark = useSyncExternalStore(subscribeTheme, () => darkMode.matches);
-  return <NimiThemeProvider accentPack="nimi-accent" scheme={dark ? 'dark' : 'light'}>{children}</NimiThemeProvider>;
+  return <NimiThemeProvider scheme={dark ? 'dark' : 'light'}>{children}</NimiThemeProvider>;
 }

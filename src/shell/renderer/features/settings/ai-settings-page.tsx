@@ -14,10 +14,14 @@ import { openDesktopIntent } from '@nimiplatform/kit/shell/renderer/bridge';
 import {
   readParentosAIConfig,
   hasReadyParentosCapability,
+  PARENTOS_SPEECH_SLOT_ID,
+  PARENTOS_TEXT_SLOT_ID,
+  type ParentosAIConfigCapabilityContract,
   type ParentosAIConfigSnapshot,
+  type ParentosAISlotId,
 } from './parentos-ai-config.js';
 import { useParentOSWebView } from '../../infra/web-workspace.js';
-import { ParentosAIConfigEditor, ParentosWebAIConfigEditor } from './parentos-ai-config-editor.js';
+import { ParentosAIConfigEditor } from './parentos-ai-config-editor.js';
 import {
   probeParentosNimiAccess,
   type ParentosNimiAccessPosture,
@@ -29,7 +33,8 @@ import { i18nText } from '../../i18n/index.js';
 type ParentosAIFeatureRow = {
   readonly labelKey: string;
   readonly supported: boolean;
-  readonly capabilityContract: 'text.generate' | 'audio.transcribe' | null;
+  readonly capabilityContract: ParentosAIConfigCapabilityContract | null;
+  readonly slotId: ParentosAISlotId | null;
 };
 
 type ParentosAIFeatureStatus =
@@ -41,16 +46,21 @@ type ParentosAIFeatureStatus =
   | 'needs-configuration'
   | 'not-supported';
 
+type SlotConfigState = {
+  readonly snapshot: ParentosAIConfigSnapshot | null;
+  readonly reasonCode: string | null;
+};
+
 const PARENTOS_APP_ID = 'nimi.parentos';
 
 const PARENTOS_AI_FEATURE_ROWS: readonly ParentosAIFeatureRow[] = [
-  { labelKey: 'AISettings.features.advisor', supported: isParentosAISurfaceExecutable('parentos.advisor'), capabilityContract: 'text.generate' },
-  { labelKey: 'AISettings.features.report', supported: isParentosAISurfaceExecutable('parentos.report'), capabilityContract: 'text.generate' },
-  { labelKey: 'AISettings.features.journalTagging', supported: isParentosAISurfaceExecutable('parentos.journal.ai-tagging'), capabilityContract: 'text.generate' },
-  { labelKey: 'AISettings.features.profileSummary', supported: isParentosAISurfaceExecutable('parentos.profile.summary.growth'), capabilityContract: 'text.generate' },
-  { labelKey: 'AISettings.features.medicalInsights', supported: isParentosAISurfaceExecutable('parentos.medical.smart-insight'), capabilityContract: 'text.generate' },
-  { labelKey: 'AISettings.features.ocrIntake', supported: isParentosAISurfaceExecutable('parentos.profile.checkup-ocr'), capabilityContract: null },
-  { labelKey: 'AISettings.features.voiceTranscribe', supported: isParentosAISurfaceExecutable('parentos.journal.voice-observation'), capabilityContract: 'audio.transcribe' },
+  { labelKey: 'AISettings.features.advisor', supported: isParentosAISurfaceExecutable('parentos.advisor'), capabilityContract: 'text.generate', slotId: PARENTOS_TEXT_SLOT_ID },
+  { labelKey: 'AISettings.features.report', supported: isParentosAISurfaceExecutable('parentos.report'), capabilityContract: 'text.generate', slotId: PARENTOS_TEXT_SLOT_ID },
+  { labelKey: 'AISettings.features.journalTagging', supported: isParentosAISurfaceExecutable('parentos.journal.ai-tagging'), capabilityContract: 'text.generate', slotId: PARENTOS_TEXT_SLOT_ID },
+  { labelKey: 'AISettings.features.profileSummary', supported: isParentosAISurfaceExecutable('parentos.profile.summary.growth'), capabilityContract: 'text.generate', slotId: PARENTOS_TEXT_SLOT_ID },
+  { labelKey: 'AISettings.features.medicalInsights', supported: isParentosAISurfaceExecutable('parentos.medical.smart-insight'), capabilityContract: 'text.generate', slotId: PARENTOS_TEXT_SLOT_ID },
+  { labelKey: 'AISettings.features.ocrIntake', supported: isParentosAISurfaceExecutable('parentos.profile.checkup-ocr'), capabilityContract: null, slotId: null },
+  { labelKey: 'AISettings.features.voiceTranscribe', supported: isParentosAISurfaceExecutable('parentos.journal.voice-observation'), capabilityContract: 'audio.transcribe', slotId: PARENTOS_SPEECH_SLOT_ID },
 ];
 
 function postureLabelKey(posture: ParentosNimiAccessPosture | null): string {
@@ -122,7 +132,7 @@ export default function AiSettingsPage() {
       </DestinationLink>
       <h1 className="mb-2 mt-4 text-2xl font-bold">{t('AISettings.page.title')}</h1>
       <p className="mb-5 text-sm text-[var(--nimi-text-muted)]">{t('AISettings.declared.description')}</p>
-      {webView.scope ? <ParentosWebAIConfigEditor scope={webView.scope} />
+      {webView.scope ? <ParentosAIConfigEditor />
         : <p role="status">{t('AISettings.features.needsAccess')}</p>}
     </main>
   </div>;
@@ -131,9 +141,11 @@ export default function AiSettingsPage() {
 function DesktopAiSettingsPage() {
   const { t } = useTranslation();
   const [posture, setPosture] = useState<ParentosNimiAccessPosture | null>(null);
-  const [aiConfig, setAiConfig] = useState<ParentosAIConfigSnapshot | null>(null);
+  const [slotConfigs, setSlotConfigs] = useState<Record<ParentosAISlotId, SlotConfigState>>({
+    main: { snapshot: null, reasonCode: null },
+    speech: { snapshot: null, reasonCode: null },
+  });
   const [aiConfigLoaded, setAiConfigLoaded] = useState(false);
-  const [aiConfigReasonCode, setAiConfigReasonCode] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [ownerHandoffPending, setOwnerHandoffPending] = useState(false);
   const [ownerHandoffFailure, setOwnerHandoffFailure] = useState<string | null>(null);
@@ -143,14 +155,23 @@ function DesktopAiSettingsPage() {
     const sequence = ++refreshSequence.current;
     setRefreshing(true);
     try {
-      const [nextPosture, nextConfig] = await Promise.all([
+      const [nextPosture, mainConfig, speechConfig] = await Promise.all([
         probeParentosNimiAccess(),
-        readParentosAIConfig(),
+        readParentosAIConfig(PARENTOS_TEXT_SLOT_ID),
+        readParentosAIConfig(PARENTOS_SPEECH_SLOT_ID),
       ]);
       if (sequence !== refreshSequence.current) return;
       setPosture(nextPosture);
-      setAiConfig((current) => nextConfig.state === 'unavailable' ? current : nextConfig.snapshot);
-      setAiConfigReasonCode(nextConfig.state === 'ready' ? null : nextConfig.reasonCode);
+      setSlotConfigs((current) => ({
+        main: {
+          snapshot: mainConfig.state === 'unavailable' ? current.main.snapshot : mainConfig.snapshot,
+          reasonCode: mainConfig.state === 'ready' ? null : mainConfig.reasonCode,
+        },
+        speech: {
+          snapshot: speechConfig.state === 'unavailable' ? current.speech.snapshot : speechConfig.snapshot,
+          reasonCode: speechConfig.state === 'ready' ? null : speechConfig.reasonCode,
+        },
+      }));
       setAiConfigLoaded(true);
     } finally {
       if (sequence === refreshSequence.current) setRefreshing(false);
@@ -199,29 +220,46 @@ function DesktopAiSettingsPage() {
   }, [ownerHandoffPending]);
 
   const postureReady = posture?.state === 'ready';
-  const configReadFailed = aiConfigLoaded && aiConfigReasonCode !== null && aiConfigReasonCode !== 'ai-config-not-found';
+  const mainReason = slotConfigs.main.reasonCode;
+  const speechReason = slotConfigs.speech.reasonCode;
+  const isHardReadError = (reason: string | null) => reason !== null && reason !== 'ai-config-not-found';
+  const configReadFailed = aiConfigLoaded && (isHardReadError(mainReason) || isHardReadError(speechReason));
+  const aiConfigReasonCode = (isHardReadError(mainReason) ? mainReason : null)
+    ?? (isHardReadError(speechReason) ? speechReason : null);
   const configCurrent = aiConfigLoaded && !configReadFailed && !refreshing;
-  const declaredCapabilities = aiConfig?.config?.capabilities ?? [];
-  const editorCapabilities = aiConfig?.config?.capabilities
-    ?? (aiConfigLoaded && (!aiConfigReasonCode || aiConfigReasonCode === 'ai-config-not-found') ? null : undefined);
-  const committedRoutes = new Map(declaredCapabilities.map(
-    (capability) => [capability.capabilityContract, capability.route.oneofKind] as const,
-  ));
+  const hasAnyRetainedSnapshot = slotConfigs.main.snapshot !== null || slotConfigs.speech.snapshot !== null;
+
+  const committedRouteFor = (
+    slotId: ParentosAISlotId,
+    contract: ParentosAIConfigCapabilityContract,
+  ) => slotConfigs[slotId].snapshot?.config?.capabilities.find(
+    (capability) => capability.capabilityContract === contract,
+  )?.route.oneofKind;
+
+  const configuredCapabilityCount =
+    (committedRouteFor('main', 'text.generate') ? 1 : 0)
+    + (committedRouteFor('speech', 'audio.transcribe') ? 1 : 0);
 
   const featureStatus = (row: ParentosAIFeatureRow): ParentosAIFeatureStatus => {
-    if (!row.supported || row.capabilityContract === null) return 'not-supported';
+    if (!row.supported || row.capabilityContract === null || row.slotId === null) return 'not-supported';
     if (!posture || !aiConfigLoaded || refreshing) return 'checking';
     if (!postureReady) return 'needs-access';
-    if (configReadFailed) return 'unknown';
-    if (!committedRoutes.has(row.capabilityContract)) return 'needs-configuration';
-    return aiConfig && hasReadyParentosCapability(aiConfig, row.capabilityContract) ? 'available' : 'unavailable';
+    const slotState = slotConfigs[row.slotId];
+    if (isHardReadError(slotState.reasonCode)) return 'unknown';
+    const route = committedRouteFor(row.slotId, row.capabilityContract);
+    if (!route) return 'needs-configuration';
+    return slotState.snapshot && hasReadyParentosCapability(slotState.snapshot, row.capabilityContract)
+      ? 'available'
+      : 'unavailable';
   };
 
   // Parents see where each feature's model runs, as chosen in AI models.
   const featureRouteKey = (row: ParentosAIFeatureRow): string | null => {
-    const route = row.capabilityContract ? committedRoutes.get(row.capabilityContract) : undefined;
+    if (!row.capabilityContract || !row.slotId) return null;
+    const route = committedRouteFor(row.slotId, row.capabilityContract);
     if (route === 'local') return 'AISettings.features.routeLocal';
     if (route === 'cloud') return 'AISettings.features.routeCloud';
+    if (route === 'external') return 'AISettings.features.routeExternal';
     return null;
   };
 
@@ -325,32 +363,19 @@ function DesktopAiSettingsPage() {
         <Surface tone="card" material="solid" elevation="base" padding="lg" className="mb-5 parentos-radius-xl p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[16px] font-bold text-[var(--nimi-text-primary)]">{i18nText('AISettings.declared.title')}</h2>
-            {configCurrent && postureReady && declaredCapabilities.length > 0 ? (
+            {configCurrent && postureReady && configuredCapabilityCount > 0 ? (
               <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--nimi-border-subtle)] px-3 py-1 text-[12px] font-semibold text-[var(--nimi-text-muted)]">
-                {t('AISettings.declared.configuredCount', { count: declaredCapabilities.length })}
+                {t('AISettings.declared.configuredCount', { count: configuredCapabilityCount })}
               </span>
             ) : null}
           </div>
           <p className="mt-0.5 text-[13px] leading-[1.6] text-[var(--nimi-text-muted)]">
             {i18nText('AISettings.declared.description')}
           </p>
-          {!aiConfigLoaded || editorCapabilities !== undefined ? (
+          {!aiConfigLoaded || !configReadFailed || hasAnyRetainedSnapshot ? (
             <ParentosAIConfigEditor
-              snapshot={aiConfig && (!configCurrent || !postureReady) ? { ...aiConfig, effectiveSelections: [] } : aiConfig}
-              capabilities={editorCapabilities}
-              loading={!aiConfigLoaded}
               disabled={!postureReady || !configCurrent}
-              onOverwriteResult={(result) => {
-                refreshSequence.current += 1;
-                setAiConfig({
-                  config: result.config,
-                  revision: result.revision,
-                  effectiveSelections: [],
-                });
-                setAiConfigLoaded(true);
-                setAiConfigReasonCode(null);
-                void refresh();
-              }}
+              onSlotChange={() => void refresh()}
             />
           ) : null}
           {aiConfigLoaded && !configReadFailed && !isParentOSWebMode() ? (
@@ -379,7 +404,7 @@ function DesktopAiSettingsPage() {
               <p className="mt-1 text-[12px] leading-5 text-[var(--nimi-text-muted)]">
                 {t(postureReady ? 'AISettings.declared.loadFailedGuidance' : 'AISettings.declared.waitingForAccess')}
               </p>
-              {aiConfig ? <p className="mt-1 text-[12px] leading-5 text-[var(--nimi-text-muted)]">{t('AISettings.declared.stale')}</p> : null}
+              {hasAnyRetainedSnapshot ? <p className="mt-1 text-[12px] leading-5 text-[var(--nimi-text-muted)]">{t('AISettings.declared.stale')}</p> : null}
               <Button type="button" tone="secondary" size="sm" className="mt-3" disabled={refreshing} onClick={() => void refresh()}>
                 {t('AISettings.declared.retry')}
               </Button>

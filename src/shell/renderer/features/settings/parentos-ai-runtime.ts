@@ -10,6 +10,7 @@ import { i18nText } from '../../i18n/index.js';
 import {
   requireParentosAIConfigCapability,
   PARENTOS_TEXT_CAPABILITY_CONTRACT,
+  PARENTOS_TEXT_SLOT_ID,
 } from './parentos-ai-config.js';
 
 // ParentOS keeps its product text budget on the cancellable synchronous
@@ -202,7 +203,10 @@ export async function runParentosTextGenerate(
       temperature: clampNumber(input.defaults?.temperature, 0.7, 0, 2),
       topP: clampNumber(input.defaults?.topP, 1, 0, 1),
       maxTokens: resolveMaxTokens(input.defaults?.maxTokens),
-    }, input.signal ? { signal: input.signal } : undefined);
+    }, {
+      ...(input.signal ? { signal: input.signal } : {}),
+      selection: { slotId: PARENTOS_TEXT_SLOT_ID },
+    });
     input.signal?.throwIfAborted();
     if (!('type' in result.output) || result.output.type !== 'text-generate'
       || result.output.finishReason === 'tool-calls'

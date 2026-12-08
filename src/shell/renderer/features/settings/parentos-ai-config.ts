@@ -7,13 +7,24 @@ import {
 
 export type ParentosAIConfigSnapshot = Awaited<ReturnType<NimiLocalAppClient['aiConfig']['get']>>;
 export type ParentosAIConfigCapabilityContract = 'text.generate' | 'audio.transcribe';
+export type ParentosAISlotId = 'main' | 'speech';
 
+export const PARENTOS_TEXT_SLOT_ID: ParentosAISlotId = 'main';
+export const PARENTOS_SPEECH_SLOT_ID: ParentosAISlotId = 'speech';
 export const PARENTOS_TEXT_CAPABILITY_CONTRACT = 'text.generate';
 export const PARENTOS_AUDIO_TRANSCRIBE_CAPABILITY_CONTRACT = 'audio.transcribe';
 export const PARENTOS_AI_CAPABILITY_CONTRACTS: readonly ParentosAIConfigCapabilityContract[] = [
   PARENTOS_TEXT_CAPABILITY_CONTRACT,
   PARENTOS_AUDIO_TRANSCRIBE_CAPABILITY_CONTRACT,
 ];
+
+export function slotIdForParentosCapability(
+  capabilityContract: ParentosAIConfigCapabilityContract,
+): ParentosAISlotId {
+  return capabilityContract === PARENTOS_AUDIO_TRANSCRIBE_CAPABILITY_CONTRACT
+    ? PARENTOS_SPEECH_SLOT_ID
+    : PARENTOS_TEXT_SLOT_ID;
+}
 
 export function getParentosAIConfigManager(): NimiLocalAppClient['aiConfig'] {
   return getParentOSNimiClient().aiConfig;
@@ -31,9 +42,9 @@ function reasonCodeFromUnknownError(error: unknown): string {
   return code || 'runtime-service-unavailable';
 }
 
-// ParentOS edits its covered self-owner through the canonical manager. Desktop
-// handoff remains an optional resource-management convenience.
-export async function readParentosAIConfig(): Promise<
+// ParentOS reads its covered self-owner AIConfig per declared slot; editing is
+// owned by the Nimi App Shell (nimi-model-pill / Model Drawer) and Nimi Home.
+export async function readParentosAIConfig(slotId?: ParentosAISlotId): Promise<
   | { readonly state: 'ready'; readonly snapshot: ParentosAIConfigSnapshot }
   | { readonly state: 'not-configured'; readonly reasonCode: 'ai-config-not-found'; readonly snapshot: ParentosAIConfigSnapshot }
   | { readonly state: 'unavailable'; readonly reasonCode: string }
@@ -42,7 +53,7 @@ export async function readParentosAIConfig(): Promise<
     return { state: 'unavailable', reasonCode: 'nimi-shell-runtime-bridge-unavailable' };
   }
   try {
-    const snapshot = await getParentOSNimiClient().aiConfig.get();
+    const snapshot = await getParentOSNimiClient().aiConfig.get(slotId ? { slotId } : undefined);
     if (!snapshot.config) {
       return { state: 'not-configured', reasonCode: 'ai-config-not-found', snapshot };
     }
@@ -55,7 +66,8 @@ export async function readParentosAIConfig(): Promise<
 }
 
 // Ready means Runtime projected a ready resource for the route the user
-// committed, Local or Cloud; a resource of the other kind never counts.
+// committed (Local, Cloud, or Local Service / external); a resource of another
+// kind never counts.
 export function hasReadyParentosCapability(
   snapshot: NimiAIConfigSnapshot,
   capabilityContract: ParentosAIConfigCapabilityContract,
@@ -72,6 +84,8 @@ export function hasReadyParentosCapability(
       return route === 'local' && selection.resource.local.capabilityContract === capabilityContract;
     case 'cloud':
       return route === 'cloud' && selection.resource.cloud.target.capabilityContract === capabilityContract;
+    case 'external':
+      return route === 'external' && selection.resource.external.target.capabilityContract === capabilityContract;
     default:
       return false;
   }
@@ -80,15 +94,15 @@ export function hasReadyParentosCapability(
 export async function hasParentosAIConfigCapability(
   capabilityContract: ParentosAIConfigCapabilityContract,
 ): Promise<boolean> {
-  const result = await readParentosAIConfig();
+  const result = await readParentosAIConfig(slotIdForParentosCapability(capabilityContract));
   if (result.state !== 'ready') return false;
   const route = result.snapshot.config?.capabilities.find(
     (capability) => capability.capabilityContract === capabilityContract,
   )?.route.oneofKind;
-  // The user chooses the Local or Cloud route. Effective readiness belongs to
-  // Runtime admission and must not be collapsed into an App-level
-  // "unconfigured".
-  return route === 'local' || route === 'cloud';
+  // The user chooses the Local, Local Service, or Cloud route. Effective
+  // readiness belongs to Runtime admission and must not be collapsed into an
+  // App-level "unconfigured".
+  return route === 'local' || route === 'cloud' || route === 'external';
 }
 
 // Runtime composes the committed route; ParentOS never forces Local or
@@ -97,7 +111,7 @@ export async function hasParentosAIConfigCapability(
 export async function requireParentosAIConfigCapability(
   capabilityContract: ParentosAIConfigCapabilityContract,
 ): Promise<void> {
-  const result = await readParentosAIConfig();
+  const result = await readParentosAIConfig(slotIdForParentosCapability(capabilityContract));
   if (result.state === 'unavailable') {
     throw Object.assign(
       new Error(`ParentOS could not read the Nimi-owned ${capabilityContract} AIConfig intent.`),
@@ -115,7 +129,7 @@ export async function requireParentosAIConfigCapability(
       { reasonCode: 'parentos-ai-capability-not-configured' },
     ) as ParentosAIConfigCapabilityError;
   }
-  if (intent.route.oneofKind !== 'local' && intent.route.oneofKind !== 'cloud') {
+  if (intent.route.oneofKind !== 'local' && intent.route.oneofKind !== 'cloud' && intent.route.oneofKind !== 'external') {
     throw Object.assign(
       new Error(`ParentOS requires a canonical ${capabilityContract} AIConfig route.`),
       { reasonCode: 'parentos-ai-capability-not-configured' },
