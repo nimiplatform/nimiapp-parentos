@@ -1,8 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import path from 'node:path';
+import { parseAppManifestV2, projectShellBootstrapFromManifest } from '@nimiplatform/app-tools/vite';
 
+const parentosShellBootstrap = projectShellBootstrapFromManifest(
+  parseAppManifestV2(readFileSync(path.resolve(__dirname, 'nimi.app.yaml'), 'utf8')),
+  { carrier: 'native' },
+);
 
 export default defineConfig({
+  define: {
+    __NIMI_APP_SHELL_BOOTSTRAP__: JSON.stringify(parentosShellBootstrap),
+  },
   test: {
     globals: true,
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],

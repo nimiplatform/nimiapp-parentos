@@ -16,13 +16,7 @@ const desktopSession = createDesktopNimiAppSession();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <NimiThemeProvider defaultScheme="light">
-      <DesktopNimiShellHost
-        session={desktopSession}
-        appId="nimi.parentos"
-        displayName="ParentOS"
-        accessMode="auth-required"
-        surfaceTone="light"
-      >
+      <DesktopNimiShellHost session={desktopSession}>
         <App />
       </DesktopNimiShellHost>
     </NimiThemeProvider>
