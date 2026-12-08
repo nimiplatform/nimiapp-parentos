@@ -83,7 +83,15 @@ test('ParentOS manifest declares the standalone App Access contract', async () =
   assert.match(manifest, /renderer_origin:\s+http:\/\/127\.0\.0\.1:1426/u);
   assert.doesNotMatch(manifest, /permissions|execution_profile_ref|declared_nimi_api_scopes|app-local-drafts/u);
   const document = parse(manifest);
-  assert.equal(Object.hasOwn(document, 'schema_version'), false);
+  assert.equal(document.schema_version, 2);
+  assert.deepEqual(document.carriers, ['native', 'web']);
+  assert.equal(document.access_mode, 'auth-required');
+  assert.equal(document.build.output_dir, 'dist-web');
+  assert.equal(document.build.build_command, 'pnpm run build:web:release');
+  assert.equal(document.build.targets.web.build_command, 'pnpm run build:web:release');
+  assert.equal(document.build.targets.web.payload_path, 'dist-web');
+  assert.equal(document.build.targets['windows-x86_64'].build_command, 'pnpm run build:electron:package');
+  assert.equal(document.build.targets['macos-aarch64'].build_command, 'pnpm run build:electron:package');
   assert.equal(document.metadata.storefront.schema_version, 2);
 });
 

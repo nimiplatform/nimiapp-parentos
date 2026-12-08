@@ -12,6 +12,7 @@ vi.mock('../../infra/parentos-nimi-client.js', () => ({
 vi.mock('./parentos-ai-config.js', () => ({
   requireParentosAIConfigCapability: () => requireCapabilityMock(),
   PARENTOS_TEXT_CAPABILITY_CONTRACT: 'text.generate',
+  PARENTOS_TEXT_SLOT_ID: 'main',
 }));
 
 import {
@@ -88,7 +89,7 @@ describe('runParentosTextGenerate (bounded synchronous text contract)', () => {
       temperature: 0.5,
       topP: 1,
       maxTokens: 4096,
-    }, undefined);
+    }, { selection: { slotId: 'main' } });
   });
 
   it('fails closed when the prompt exceeds the foreground byte budget', async () => {

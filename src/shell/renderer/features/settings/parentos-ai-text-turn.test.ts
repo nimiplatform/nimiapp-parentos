@@ -13,6 +13,7 @@ vi.mock('../../infra/parentos-nimi-client.js', () => ({
 vi.mock('./parentos-ai-config.js', () => ({
   requireParentosAIConfigCapability: requireCapabilityMock,
   PARENTOS_TEXT_CAPABILITY_CONTRACT: 'text.generate',
+  PARENTOS_TEXT_SLOT_ID: 'main',
 }));
 
 import { runParentosTextTurn } from './parentos-ai-text-turn.js';
@@ -69,6 +70,7 @@ describe('runParentosTextTurn', () => {
     const result = await runParentosTextTurn(baseInput());
     expect(result).toEqual({ ok: true, text: '本周已记录 90 分钟。', traceId: 't' });
     const request = streamTurnMock.mock.calls[0]?.[0];
+    expect(request.selection).toEqual({ slotId: 'main' });
     expect(request.messages.map((message: { role: string }) => message.role)).toEqual(['system', 'user', 'assistant', 'user']);
     expect(request).not.toHaveProperty('tools');
     expect(request).not.toHaveProperty('toolChoice');

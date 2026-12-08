@@ -3,7 +3,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TestNavigation } from '../../testing/navigation.js';
 import { TooltipProvider } from '@nimiplatform/kit/ui';
-import { runtimeAIConfigStructToJson } from '@nimiplatform/kit/core/sdk-contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { i18n } from '../../i18n/index.js';
 import AiSettingsPage from './ai-settings-page.js';
@@ -11,10 +10,13 @@ import AiSettingsPage from './ai-settings-page.js';
 const probeParentosNimiAccessMock = vi.fn();
 const readParentosAIConfigMock = vi.fn();
 const openDesktopIntentMock = vi.fn();
-const parentosAIConfigManagerMock = {
-  overwrite: vi.fn(),
-  listOptions: vi.fn(),
-};
+const openModelDrawerMock = vi.fn();
+
+vi.mock('@nimiplatform/app-shell', () => ({
+  getNimiShell: () => ({
+    openModelDrawer: openModelDrawerMock,
+  }),
+}));
 
 vi.mock('../../infra/runtime-status.js', () => ({
   probeParentosNimiAccess: () => probeParentosNimiAccessMock(),
@@ -22,8 +24,7 @@ vi.mock('../../infra/runtime-status.js', () => ({
 
 vi.mock('./parentos-ai-config.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./parentos-ai-config.js')>()),
-  readParentosAIConfig: () => readParentosAIConfigMock(),
-  getParentosAIConfigManager: () => parentosAIConfigManagerMock,
+  readParentosAIConfig: (slotId?: string) => readParentosAIConfigMock(slotId),
 }));
 
 vi.mock('@nimiplatform/kit/shell/renderer/bridge', () => ({
@@ -49,8 +50,19 @@ const CLOUD_TEXT_INTENT = {
     oneofKind: 'cloud',
     cloud: {
       connectorRef: 'connector-work',
-      implementation: { implementationId: 'cloud-text', driverId: 'nimillm', driverDialect: 'openai' },
-      providerModelTarget: { fields: {} },
+      target: { modelId: 'cloud-text-model', provider: 'provider-test' },
+    },
+  },
+};
+
+const EXTERNAL_TEXT_INTENT = {
+  capabilityContract: 'text.generate',
+  requiredFeatures: [],
+  route: {
+    oneofKind: 'external',
+    external: {
+      executorRef: 'ollama-local',
+      targetRef: 'target-1',
     },
   },
 };
@@ -69,7 +81,6 @@ const READY_LOCAL_TEXT = {
       implementation: { implementationId: 'text-local', driverId: 'local', driverDialect: 'test/local/v1' },
       implementationSupportedFeatures: [],
       configuredFeatures: [],
-      textBehaviors: [],
       state: 'ready',
       reasons: [],
     },
@@ -88,8 +99,29 @@ const READY_CLOUD_TEXT = {
         connectorRef: 'connector-work',
         label: 'Cloud text model',
         capabilityContract: 'text.generate',
-        implementation: { implementationId: 'cloud-text', driverId: 'nimillm', driverDialect: 'openai' },
-        providerModelTarget: { provider: 'provider-test', providerModelId: 'cloud-text-model' },
+        target: { modelId: 'cloud-text-model', provider: 'provider-test' },
+        supportedFeatures: [],
+        state: 'ready',
+        reasons: [],
+      },
+    },
+  },
+  reasons: [],
+};
+
+const READY_EXTERNAL_TEXT = {
+  capabilityContract: 'text.generate',
+  state: 'ready',
+  resource: {
+    oneofKind: 'external',
+    external: {
+      executor: { executorRef: 'ollama-local', displayName: 'Local Service', adapterKind: 'ollama', locality: 'same_host', state: 'ready', reasons: [] },
+      target: {
+        executorRef: 'ollama-local',
+        targetRef: 'target-1',
+        displayName: 'Local Service Model',
+        modelName: 'local-service-model',
+        capabilityContract: 'text.generate',
         supportedFeatures: [],
         state: 'ready',
         reasons: [],
@@ -111,45 +143,6 @@ const NOT_CONFIGURED = {
   snapshot: { config: null, revision: '0', effectiveSelections: [] },
 };
 
-function listOptionsWithCloudConnector(query: { kind: string; capabilityContract: string; connectorRef?: string }) {
-  if (query.kind === 'local-loadouts') return Promise.resolve({ kind: query.kind, options: [], truncated: false });
-  if (query.kind === 'cloud-connectors') {
-    return Promise.resolve({
-      kind: query.kind,
-      options: [{ connectorRef: 'connector-work', label: 'Work account', provider: 'provider-test', state: 'ready', reasons: [] }],
-      truncated: false,
-    });
-  }
-  return Promise.resolve({
-    kind: query.kind,
-    options: [{
-      connectorRef: query.connectorRef,
-      label: 'Cloud text model',
-      capabilityContract: query.capabilityContract,
-      implementation: { implementationId: 'cloud-text', driverId: 'nimillm', driverDialect: 'openai' },
-      providerModelTarget: { provider: 'provider-test', providerModelId: 'cloud-text-model', remoteModelCatalogId: 'rmc-cloud-text' },
-      supportedFeatures: [],
-      state: 'ready',
-      reasons: [],
-    }],
-    truncated: false,
-  });
-}
-
-async function flush() {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-}
-
-async function clickInAct(element: Element | null | undefined) {
-  expect(element).toBeTruthy();
-  await act(async () => { (element as HTMLElement).click(); await Promise.resolve(); });
-  await flush();
-}
-
 describe('AiSettingsPage', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('zh');
@@ -159,9 +152,10 @@ describe('AiSettingsPage', () => {
       actionHint: 'continue_local_app_session',
       retryable: true,
     });
-    readParentosAIConfigMock.mockReset().mockResolvedValue({ state: 'ready', snapshot: DECLARED_SNAPSHOT });
-    parentosAIConfigManagerMock.overwrite.mockReset();
-    parentosAIConfigManagerMock.listOptions.mockReset().mockImplementation(listOptionsWithCloudConnector);
+    readParentosAIConfigMock.mockReset().mockImplementation(async (slotId?: string) => (
+      slotId === 'speech' ? NOT_CONFIGURED : { state: 'ready', snapshot: DECLARED_SNAPSHOT }
+    ));
+    openModelDrawerMock.mockReset();
     openDesktopIntentMock.mockReset().mockResolvedValue({
       status: 'accepted',
       confirmation: 'desktop-accepted',
@@ -185,7 +179,7 @@ describe('AiSettingsPage', () => {
     return container.querySelector(`[data-nimi-model-config-capability="${contract}"]`);
   }
 
-  it('renders the Nimi access posture and the shared AI models editor', async () => {
+  it('renders the Nimi access posture and App Shell model pills for declared slots', async () => {
     const { container } = renderPage();
 
     await waitFor(() => {
@@ -200,6 +194,29 @@ describe('AiSettingsPage', () => {
     });
     expect(container.querySelector('[data-nimi-model-config-owner="app-ai-config"]')?.getAttribute('data-nimi-model-config-app-id'))
       .toBe('nimi.parentos');
+    expect(container.querySelector('nimi-model-pill[slot-id="main"]')).toBeTruthy();
+    expect(container.querySelector('nimi-model-pill[slot-id="speech"]')).toBeTruthy();
+  });
+
+  it('opens the Nimi Shell model drawer for main and speech slots and refreshes on slot changes', async () => {
+    const { container } = renderPage();
+
+    const mainBtn = await screen.findByTestId('parentos-slot-configure:main');
+    const speechBtn = await screen.findByTestId('parentos-slot-configure:speech');
+    await waitFor(() => expect((mainBtn as HTMLButtonElement).disabled).toBe(false));
+
+    fireEvent.click(mainBtn);
+    expect(openModelDrawerMock).toHaveBeenCalledWith('main');
+
+    fireEvent.click(speechBtn);
+    expect(openModelDrawerMock).toHaveBeenCalledWith('speech');
+
+    const readsBefore = readParentosAIConfigMock.mock.calls.length;
+    await act(async () => {
+      document.dispatchEvent(new CustomEvent('nimi:slot-change', { detail: { slotId: 'main' } }));
+    });
+    await waitFor(() => expect(readParentosAIConfigMock.mock.calls.length).toBeGreaterThan(readsBefore));
+    expect(container.querySelector('nimi-model-pill[slot-id="main"]')).toBeTruthy();
   });
 
   it('distinguishes configured, configurable, and unsupported features and names the route', async () => {
@@ -222,18 +239,22 @@ describe('AiSettingsPage', () => {
   });
 
   it('shows a committed but missing Local route as unavailable instead of unconfigured', async () => {
-    readParentosAIConfigMock.mockResolvedValue({
-      state: 'ready',
-      snapshot: {
-        ...DECLARED_SNAPSHOT,
-        effectiveSelections: [{
-          capabilityContract: 'text.generate',
-          state: 'missing',
-          resource: null,
-          reasons: ['AI_LOCAL_SELECTION_NOT_FOUND'],
-        }],
-      },
-    });
+    readParentosAIConfigMock.mockImplementation(async (slotId?: string) => (
+      slotId === 'speech'
+        ? NOT_CONFIGURED
+        : {
+          state: 'ready',
+          snapshot: {
+            ...DECLARED_SNAPSHOT,
+            effectiveSelections: [{
+              capabilityContract: 'text.generate',
+              state: 'missing',
+              resource: null,
+              reasons: ['AI_LOCAL_SELECTION_NOT_FOUND'],
+            }],
+          },
+        }
+    ));
     renderPage();
 
     const advisor = await screen.findByText('成长顾问');
@@ -241,109 +262,44 @@ describe('AiSettingsPage', () => {
     expect(advisor.parentElement?.textContent).not.toContain('尚未选择模型');
   });
 
-  it('treats a ready Cloud route as available and names it for each feature', async () => {
-    readParentosAIConfigMock.mockResolvedValue({
-      state: 'ready',
-      snapshot: {
-        config: { owner: OWNER, capabilities: [CLOUD_TEXT_INTENT] },
-        revision: '3',
-        effectiveSelections: [READY_CLOUD_TEXT],
-      },
-    });
-    renderPage();
+  it('treats ready Cloud and Local Service routes as available and names them for each feature', async () => {
+    readParentosAIConfigMock.mockImplementation(async (slotId?: string) => (
+      slotId === 'speech'
+        ? NOT_CONFIGURED
+        : {
+          state: 'ready',
+          snapshot: {
+            config: { owner: OWNER, capabilities: [CLOUD_TEXT_INTENT] },
+            revision: '3',
+            effectiveSelections: [READY_CLOUD_TEXT],
+          },
+        }
+    ));
+    const { unmount } = renderPage();
 
     const advisor = await screen.findByText('成长顾问');
     await waitFor(() => expect(advisor.parentElement?.textContent).toContain('可用'));
     expect(advisor.parentElement?.textContent).toContain('云端模型');
     expect(advisor.parentElement?.textContent).not.toContain('暂不可用');
     expect(document.body.textContent).not.toMatch(/仅限本地|不提供新的云端选项|改为本地/u);
-  });
+    unmount();
 
-  it('offers Local and Cloud choices in-App and commits the chosen Cloud target', async () => {
-    readParentosAIConfigMock.mockResolvedValue(NOT_CONFIGURED);
-    parentosAIConfigManagerMock.overwrite.mockImplementation(async (input) => ({
-      outcome: 'committed',
-      config: { owner: OWNER, capabilities: [...input.capabilities] },
-      revision: '1',
-    }));
-    const { container } = renderPage();
-
-    await waitFor(() => expect(capabilityRow(container, 'text.generate')).toBeTruthy());
-    await clickInAct(capabilityRow(container, 'text.generate'));
-    await clickInAct(container.querySelector('[data-testid="model-config-model-trigger:text.generate"]'));
-
-    const sourceButton = (label: string) => Array.from(document.body.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === label);
-    expect(sourceButton('本地')).toBeTruthy();
-    await clickInAct(sourceButton('云端'));
-    await clickInAct(document.body.querySelector('button[aria-label="云端连接器"]'));
-    await clickInAct(Array.from(document.body.querySelectorAll('[role="option"]'))
-      .find((option) => option.textContent?.includes('Work account')));
-    expect(parentosAIConfigManagerMock.listOptions).toHaveBeenCalledWith({
-      kind: 'cloud-targets', capabilityContract: 'text.generate', connectorRef: 'connector-work',
-    });
-    await clickInAct(Array.from(document.body.querySelectorAll('[data-nimi-model-picker-source="cloud"]'))
-      .find((entry) => entry.textContent?.includes('Cloud text model')));
-    await clickInAct(sourceButton('确认选择'));
-    expect(document.body.textContent).toContain('把处理所需的内容发送给对应服务商');
-    await clickInAct(container.querySelector('[data-testid="model-config-save:text.generate"]'));
-
-    await waitFor(() => expect(parentosAIConfigManagerMock.overwrite).toHaveBeenCalledTimes(1));
-    const input = parentosAIConfigManagerMock.overwrite.mock.calls[0]?.[0];
-    expect(input.expectedRevision).toBe('0');
-    expect(input.capabilities).toHaveLength(1);
-    const saved = input.capabilities[0];
-    expect(saved.capabilityContract).toBe('text.generate');
-    expect(saved.route.oneofKind).toBe('cloud');
-    expect(saved.route.cloud.connectorRef).toBe('connector-work');
-    expect(runtimeAIConfigStructToJson(saved.route.cloud.providerModelTarget)).toMatchObject({
-      provider: 'provider-test',
-      providerModelId: 'cloud-text-model',
-    });
-  });
-
-  it('locks the acknowledged configuration after a failed read and resumes with its current revision', async () => {
-    readParentosAIConfigMock
-      .mockReset()
-      .mockResolvedValueOnce({ state: 'ready', snapshot: DECLARED_SNAPSHOT })
-      .mockResolvedValue({ state: 'unavailable', reasonCode: 'runtime-service-unavailable' });
-    parentosAIConfigManagerMock.overwrite.mockImplementation(async (input) => ({
-      outcome: 'committed',
-      config: { owner: OWNER, capabilities: [...input.capabilities] },
-      revision: String(Number(input.expectedRevision) + 1),
-    }));
-    const { container } = renderPage();
-
-    await waitFor(() => expect(capabilityRow(container, 'text.generate')).toBeTruthy());
-    await clickInAct(capabilityRow(container, 'text.generate'));
-    await clickInAct(container.querySelector('[data-testid="model-config-clear:text.generate"]'));
-    await waitFor(() => expect(parentosAIConfigManagerMock.overwrite).toHaveBeenCalledTimes(1));
-    expect(parentosAIConfigManagerMock.overwrite.mock.calls[0]?.[0]).toEqual({ expectedRevision: '1', capabilities: [] });
-
-    await waitFor(() => expect(container.textContent).toContain('配置未读取，待确认'));
-    expect(container.querySelector<HTMLButtonElement>('[data-testid="model-config-model-trigger:text.generate"]')?.disabled).toBe(true);
-    readParentosAIConfigMock.mockResolvedValue({ state: 'ready', snapshot: {
-      config: { owner: OWNER, capabilities: [] }, revision: '2', effectiveSelections: [],
-    } });
-    fireEvent.click(screen.getByRole('button', { name: '重新读取配置' }));
-    await waitFor(() => expect(container.querySelector<HTMLButtonElement>('[data-testid="model-config-model-trigger:text.generate"]')?.disabled).toBe(false));
-    await clickInAct(container.querySelector('[data-testid="model-config-model-trigger:text.generate"]'));
-    await clickInAct(Array.from(document.body.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === '云端'));
-    expect(parentosAIConfigManagerMock.listOptions).toHaveBeenCalledWith({
-      kind: 'cloud-connectors', capabilityContract: 'text.generate',
-    });
-    await clickInAct(document.body.querySelector('button[aria-label="云端连接器"]'));
-    await clickInAct(Array.from(document.body.querySelectorAll('[role="option"]'))
-      .find((option) => option.textContent?.includes('Work account')));
-    await clickInAct(Array.from(document.body.querySelectorAll('[data-nimi-model-picker-source="cloud"]'))
-      .find((entry) => entry.textContent?.includes('Cloud text model')));
-    await clickInAct(Array.from(document.body.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === '确认选择'));
-    await clickInAct(container.querySelector('[data-testid="model-config-save:text.generate"]'));
-    await waitFor(() => expect(parentosAIConfigManagerMock.overwrite).toHaveBeenCalledTimes(2));
-    expect(parentosAIConfigManagerMock.overwrite.mock.calls[1]?.[0].expectedRevision).toBe('2');
-    expect(parentosAIConfigManagerMock.overwrite.mock.calls[1]?.[0].capabilities[0]?.route.oneofKind).toBe('cloud');
+    readParentosAIConfigMock.mockImplementation(async (slotId?: string) => (
+      slotId === 'speech'
+        ? NOT_CONFIGURED
+        : {
+          state: 'ready',
+          snapshot: {
+            config: { owner: OWNER, capabilities: [EXTERNAL_TEXT_INTENT] },
+            revision: '4',
+            effectiveSelections: [READY_EXTERNAL_TEXT],
+          },
+        }
+    ));
+    renderPage();
+    const externalAdvisor = await screen.findByText('成长顾问');
+    await waitFor(() => expect(externalAdvisor.parentElement?.textContent).toContain('可用'));
+    expect(externalAdvisor.parentElement?.textContent).toContain('本地服务');
   });
 
   it('keeps machine codes inside the collapsed technical details when unavailable', async () => {
@@ -397,7 +353,6 @@ describe('AiSettingsPage', () => {
     await screen.findByText('Nimi 运行时校验未通过');
     expect(container.textContent).toContain('无需清除现有模型配置');
     expect(screen.queryByRole('button', { name: '在 Nimi 中管理' })).toBeNull();
-    expect(parentosAIConfigManagerMock.overwrite).not.toHaveBeenCalled();
     expect(container.querySelector('[data-nimi-model-config-capability]')).toBeNull();
 
     probeParentosNimiAccessMock.mockResolvedValue({ state: 'ready', reasonCode: 'session-bound', actionHint: '', retryable: false });
@@ -415,18 +370,17 @@ describe('AiSettingsPage', () => {
     expect(advisor.parentElement?.textContent).not.toContain('尚未选择模型');
   });
 
-  it('invalidates cached readiness and disables writes when refresh fails', async () => {
-    const { container } = renderPage();
+  it('invalidates cached readiness and disables drawer triggers when refresh fails', async () => {
+    renderPage();
     const advisor = await screen.findByText('成长顾问');
     await waitFor(() => expect(advisor.parentElement?.textContent).toContain('本地模型'));
-    await clickInAct(capabilityRow(container, 'text.generate'));
     readParentosAIConfigMock.mockResolvedValue({ state: 'unavailable', reasonCode: 'runtime-service-unavailable' });
     fireEvent.click(screen.getByRole('button', { name: '刷新状态' }));
     await waitFor(() => expect(advisor.parentElement?.textContent).toContain('配置未读取，待确认'));
     expect(advisor.parentElement?.textContent).not.toContain('本地模型');
     expect(screen.queryByText('已保存 1 项设置')).toBeNull();
-    expect(container.querySelector<HTMLButtonElement>('[data-testid="model-config-clear:text.generate"]')?.disabled).toBe(true);
-    expect(container.querySelector<HTMLButtonElement>('[data-testid="model-config-model-trigger:text.generate"]')?.disabled).toBe(true);
+    expect((screen.getByTestId('parentos-slot-configure:main') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId('parentos-slot-configure:speech') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('ignores an older refresh that completes after a newer failed refresh', async () => {

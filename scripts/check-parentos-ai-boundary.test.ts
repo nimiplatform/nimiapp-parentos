@@ -214,10 +214,10 @@ describe('check-parentos-ai-boundary', () => {
       { path: 'src/shell/renderer/features/settings/ai-settings-page.tsx', content: '<ParentosAIConfigEditor />' },
     ],
     aiConfigEditorSource: [
-      '<ModelConfigAIConfigSurface',
-      "context={{ owner: 'app-ai-config', appId: PARENTOS_APP_ID }}",
-      'listOptions={(query) => getParentosAIConfigManager().listOptions(query)}',
-      'const result = await getParentosAIConfigManager().overwrite(input);',
+      '<nimi-model-pill slot-id="main" />',
+      '<nimi-model-pill slot-id="speech" />',
+      "getNimiShell()?.openModelDrawer('main')",
+      "getNimiShell()?.openModelDrawer('speech')",
     ].join('\n'),
     aiConfigSource: "export const PARENTOS_TEXT_CAPABILITY_CONTRACT = 'text.generate';",
     privacyAiCopy: [
@@ -257,7 +257,7 @@ describe('check-parentos-ai-boundary', () => {
       'nimi.app.yaml must not narrow AIConfig route choices with ai_config_ui',
       'AI settings must not reject or narrow the Cloud route (parentos-ai-cloud-route-not-admitted in src/shell/renderer/features/settings/parentos-ai-config.ts)',
       'AI settings must not reject or narrow the Cloud route (allowedRoutes= in src/shell/renderer/features/settings/parentos-ai-config-editor.tsx)',
-      'parentos-ai-config-editor.tsx must edit AIConfig through the shared Kit surface (missing ModelConfigAIConfigSurface)',
+      'parentos-ai-config-editor.tsx must delegate model configuration to the Nimi App Shell (missing <nimi-model-pill slot-id="main")',
       'PrivacySettings.ai.body (en) must explain what a Cloud route sends instead of claiming local-only AI',
       'PrivacySettings.ai.body (zh) must explain what a Cloud route sends instead of claiming local-only AI',
       'ParentOS AI config must recognize the portable text.generate capability intent',
