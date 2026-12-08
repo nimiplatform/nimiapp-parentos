@@ -524,13 +524,13 @@ export function findSettingsPrivacyErrors(input: {
   }
 
   for (const marker of [
-    'ModelConfigAIConfigSurface',
-    "owner: 'app-ai-config'",
-    'getParentosAIConfigManager().listOptions(query)',
-    'getParentosAIConfigManager().overwrite(input)',
+    '<nimi-model-pill slot-id="main"',
+    '<nimi-model-pill slot-id="speech"',
+    "openModelDrawer('main')",
+    "openModelDrawer('speech')",
   ]) {
     if (!input.aiConfigEditorSource.includes(marker)) {
-      errors.push(`parentos-ai-config-editor.tsx must edit AIConfig through the shared Kit surface (missing ${marker})`);
+      errors.push(`parentos-ai-config-editor.tsx must delegate model configuration to the Nimi App Shell (missing ${marker})`);
     }
   }
 
