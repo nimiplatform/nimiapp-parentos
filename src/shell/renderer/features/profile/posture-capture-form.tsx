@@ -253,7 +253,7 @@ export function PostureCaptureContent({ child, onSaved, onClose, linkedReminder 
           <SectionCard title={i18nText('PostureCapture.section.basic')}>
             <FormGrid cols={2}>
               <FormField label={i18nText('PostureCapture.field.assessedAt')}>
-                <DatePicker value={formDate} onChange={setFormDate} className="h-12" />
+                <DatePicker value={formDate} onValueChange={setFormDate} className="h-12" />
               </FormField>
               <FormField label={i18nText('PostureCapture.field.source')}>
                 <ChipGroup

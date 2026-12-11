@@ -142,7 +142,7 @@ export function ScreeningModal({
         <div className="grid grid-cols-2 gap-3 mb-3">
           <div>
             <p className="text-[13px] mb-1 text-[var(--nimi-text-muted)]">{t('Profile.rich.common.date')}</p>
-            <DatePicker value={formDate} onChange={setFormDate} />
+            <DatePicker value={formDate} onValueChange={setFormDate} />
           </div>
           <div>
             <p className="text-[13px] mb-1 text-[var(--nimi-text-muted)]">{t('Profile.rich.vision.hospitalOrClinic')}</p>

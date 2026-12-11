@@ -47,8 +47,8 @@ vi.mock('../../app-shell/app-select.js', () => ({
 
 vi.mock('@nimiplatform/kit/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@nimiplatform/kit/ui')>()),
-  DatePicker: ({ value, onChange, className }: { value: string; onChange: (value: string) => void; className?: string }) => (
-    <input type="date" value={value} className={className} onChange={(event) => onChange(event.target.value)} />
+  DatePicker: ({ value, onValueChange, className }: { value: string; onValueChange: (value: string) => void; className?: string }) => (
+    <input type="date" value={value} className={className} onChange={(event) => onValueChange(event.target.value)} />
   ),
 }));
 

@@ -488,7 +488,7 @@ export function VisionBatchFormContent({ childId, birthDate, onSave, onClose, in
 
           <FormGrid cols={2}>
             <FormField label={t('Profile.rich.visionBatch.examDate')} required>
-              <DatePicker value={date} onChange={setDate} className="h-12" />
+              <DatePicker value={date} onValueChange={setDate} className="h-12" />
             </FormField>
             <FormField label={t('Profile.rich.visionBatch.pupilStatus')}>
               <ChipGroup options={pupilChips} value={pupil} onChange={setPupil} layout="fill" clearable />

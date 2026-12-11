@@ -91,7 +91,7 @@ function TannerFormFields({
     <div className="space-y-5">
       <FormGrid className="!grid-cols-1 sm:!grid-cols-2" cols={2}>
         <FormField label={i18nText('Tanner.form.assessedAt')}>
-          <DatePicker value={formAssessedAt} onChange={setFormAssessedAt} className="h-12" />
+          <DatePicker value={formAssessedAt} onValueChange={setFormAssessedAt} className="h-12" />
         </FormField>
         <FormField label={i18nText('Tanner.form.assessedBy')}>
           <ChipGroup
@@ -137,7 +137,7 @@ function TannerFormFields({
             <FormField label={i18nText('Tanner.form.menarcheDate')}>
               <DatePicker
                 value={formMenarcheDate}
-                onChange={setFormMenarcheDate}
+                onValueChange={setFormMenarcheDate}
                 className="h-12"
               />
             </FormField>

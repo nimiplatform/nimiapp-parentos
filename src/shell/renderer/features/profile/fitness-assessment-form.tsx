@@ -590,7 +590,7 @@ export function FitnessAssessmentFormContent({ child, ageMonths, onSaved, onClos
         <div className="space-y-5">
           <FormGrid cols={2}>
             <FormField label={i18nText('Fitness.form.date')}>
-              <DatePicker value={date} onChange={setDate} className="h-12" />
+              <DatePicker value={date} onValueChange={setDate} className="h-12" />
             </FormField>
             <FormField label={i18nText('Fitness.form.source')}>
               <AppSelect

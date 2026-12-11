@@ -1,4 +1,4 @@
-The pnpm lockfile selects SDK `0.24.0-rc.20`, Kit `0.24.0-rc.32`, App Tools `0.16.0-rc.37`, and Nimi Coding `0.7.1` from the npm registry for desktop and same-machine Web development. Home shows the user guide in `NIMI_APP.md`.
+The pnpm lockfile selects SDK `0.25.0-rc.1`, Kit `0.25.0-rc.2`, App Tools `0.16.0-rc.43`, and Nimi Coding `0.7.1` from the npm registry for desktop and same-machine Web development. Home shows the user guide in `NIMI_APP.md`.
 
 On Windows x64, the source Home library launched the existing ParentOS development registration. A journal entry saved in the App reappeared after stopping and restarting it. Installed Home `0.2.5-rc.15` also supervised ParentOS with its published Kit rc.22 native module. In that session the saved entry appeared in the Keepsakes filter after marking it and left the filter after unmarking it. The title bar spanned the window. About and Keyboard shortcuts had a visible header close button, and closing Keyboard shortcuts restored focus to Help. The focus check used DevTools foreground emulation while Chrome covered the App window.
 

@@ -309,7 +309,7 @@ export default function AllergyPage() {
                   <p className="text-[13px] mb-1.5 font-medium text-[var(--nimi-text-muted)]">{i18nText('Allergy.form.occurredAt')} <span className="text-[var(--nimi-status-danger)]">*</span></p>
                   <DatePicker
                     value={formDiagnosedAt}
-                    onChange={setFormDiagnosedAt}
+                    onValueChange={setFormDiagnosedAt}
                   />
                 </div>
                 <div>

@@ -198,7 +198,7 @@ export function GrowthAddRecordContent({
       <ModalContent>
         <div className="space-y-5">
           <FormField label={i18nText('GrowthCurve.capture.measuredAt')}>
-            <DatePicker value={formDate} onChange={setFormDate} className="h-12" />
+            <DatePicker value={formDate} onValueChange={setFormDate} className="h-12" />
           </FormField>
 
           <FormGrid cols={isUnder6 ? 3 : 2}>

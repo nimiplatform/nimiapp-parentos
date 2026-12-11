@@ -158,7 +158,7 @@ export function ApplianceFormModal({
           >
             <DatePicker
               value={startedAt}
-              onChange={setStartedAt}
+              onValueChange={setStartedAt}
               className={cn('h-12', dateIsBeforeBirth && DANGER_DATE_FIELD_CLASS)}
             />
           </FormField>

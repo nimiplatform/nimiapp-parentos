@@ -2,18 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   createScenarioClientMock,
-  uploadArtifactMock,
+  uploadStreamMock,
+  prepareArtifactMock,
   getParentOSNimiClientMock,
   hasCapabilityMock,
   requireCapabilityMock,
   runRuntimeSpeechTranscribeMock,
 } = vi.hoisted(() => {
-  const uploadArtifactMock = vi.fn();
+  const uploadStreamMock = vi.fn();
+  const prepareArtifactMock = vi.fn();
   return {
+    prepareArtifactMock,
     createScenarioClientMock: vi.fn(() => ({ scenario: 'adapter' })),
-    uploadArtifactMock,
+    uploadStreamMock,
     getParentOSNimiClientMock: vi.fn(() => ({
-      ai: { scenarioJobs: {}, artifacts: { upload: uploadArtifactMock } },
+      ai: { scenarioJobs: {}, artifacts: { uploadStream: uploadStreamMock, upload: prepareArtifactMock } },
     })),
     hasCapabilityMock: vi.fn(),
     requireCapabilityMock: vi.fn(),
@@ -59,7 +62,8 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
       close = closeAudioContextMock;
     });
     createScenarioClientMock.mockClear();
-    uploadArtifactMock.mockReset().mockResolvedValue({
+    prepareArtifactMock.mockReset().mockResolvedValue({ artifactId: 'prepared-wav', mimeType: 'audio/wav' });
+    uploadStreamMock.mockReset().mockResolvedValue({
       artifactId: 'art-audio-1',
       mimeType: 'audio/wav',
       sizeBytes: 50,
@@ -92,14 +96,14 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
       trace: { traceId: 'trace-stt-1' },
     });
 
-    expect(uploadArtifactMock).toHaveBeenCalledWith(expect.objectContaining({
+    expect(uploadStreamMock).toHaveBeenCalledWith(expect.objectContaining({
       mimeType: 'audio/wav',
-      bytes: expect.any(Uint8Array),
+      body: expect.any(Uint8Array),
     }));
-    const uploadedBytes = uploadArtifactMock.mock.calls[0]?.[0]?.bytes as Uint8Array;
+    const uploadedBytes = uploadStreamMock.mock.calls[0]?.[0]?.body as Uint8Array;
     expect(new TextDecoder().decode(uploadedBytes.subarray(0, 4))).toBe('RIFF');
     expect(createScenarioClientMock).toHaveBeenCalledWith(
-      expect.objectContaining({ scenarioJobs: {}, artifacts: { upload: uploadArtifactMock } }),
+      expect.objectContaining({ scenarioJobs: {}, artifacts: { uploadStream: uploadStreamMock, upload: prepareArtifactMock } }),
       { slotId: 'speech' },
     );
     expect(closeAudioContextMock).toHaveBeenCalledTimes(1);
@@ -108,6 +112,27 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
       surfaceId: 'parentos.journal.voice-observation',
       mimeType: 'audio/wav',
       inputs: [{ role: 'source', mediaKind: 'audio', ref: { artifactId: 'art-audio-1' } }],
+    }));
+  });
+
+  it('prepares uploaded FLAC by reference and transcribes the resulting WAV', async () => {
+    const signal = new AbortController().signal;
+    await transcribeVoiceObservation({
+      audioBlob: new Blob(['flac-recording'], { type: 'audio/flac' }),
+      mimeType: 'audio/flac',
+      signal,
+    });
+    expect(uploadStreamMock).toHaveBeenCalledWith({
+      body: new TextEncoder().encode('flac-recording'), mimeType: 'audio/flac', signal,
+    });
+    expect(prepareArtifactMock).toHaveBeenCalledWith({
+      source: { kind: 'artifact', artifactId: 'art-audio-1' },
+      mimeType: 'audio/wav',
+      audioPreparation: { profile: 'canonical-pcm-v1' },
+    });
+    expect(runRuntimeSpeechTranscribeMock).toHaveBeenCalledWith(expect.objectContaining({
+      mimeType: 'audio/wav',
+      inputs: [{ role: 'source', mediaKind: 'audio', ref: { artifactId: 'prepared-wav' } }],
     }));
   });
 
@@ -121,7 +146,7 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
       audioBlob: new Blob(['silent-recording'], { type: 'audio/webm' }),
       mimeType: 'audio/webm',
     })).rejects.toBeInstanceOf(SilentVoiceRecordingError);
-    expect(uploadArtifactMock).not.toHaveBeenCalled();
+    expect(uploadStreamMock).not.toHaveBeenCalled();
     expect(runRuntimeSpeechTranscribeMock).not.toHaveBeenCalled();
     expect(closeAudioContextMock).toHaveBeenCalledTimes(1);
   });
@@ -139,9 +164,10 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
       audioBlob: new Blob(['quiet-recording'], { type: 'audio/wav' }),
       mimeType: 'audio/wav',
     });
-    expect(uploadArtifactMock.mock.calls[0]?.[0]).toEqual({
+    expect(uploadStreamMock.mock.calls[0]?.[0]).toEqual({
       mimeType: 'audio/wav',
-      bytes: new TextEncoder().encode('quiet-recording'),
+      signal: undefined,
+      body: new TextEncoder().encode('quiet-recording'),
     });
   });
 
@@ -151,7 +177,7 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
       audioBlob: new Blob(['broken-audio'], { type: 'audio/webm' }),
       mimeType: 'audio/webm',
     })).rejects.toThrow('decode failed');
-    expect(uploadArtifactMock).not.toHaveBeenCalled();
+    expect(uploadStreamMock).not.toHaveBeenCalled();
     expect(runRuntimeSpeechTranscribeMock).not.toHaveBeenCalled();
     expect(closeAudioContextMock).toHaveBeenCalledTimes(1);
   });
@@ -184,7 +210,7 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
       audioBlob: new Blob(['audio-bytes'], { type: 'audio/webm' }),
       mimeType: 'audio/webm',
     })).rejects.toMatchObject({ reasonCode: 'local-app-access-denied' });
-    expect(uploadArtifactMock).not.toHaveBeenCalled();
+    expect(uploadStreamMock).not.toHaveBeenCalled();
     expect(runRuntimeSpeechTranscribeMock).not.toHaveBeenCalled();
   });
 
@@ -197,7 +223,7 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
       audioBlob: new Blob([], { type: 'audio/webm' }),
       mimeType: 'audio/webm',
     })).rejects.toThrow(/audio bytes/);
-    expect(uploadArtifactMock).not.toHaveBeenCalled();
+    expect(uploadStreamMock).not.toHaveBeenCalled();
     expect(runRuntimeSpeechTranscribeMock).not.toHaveBeenCalled();
   });
 });

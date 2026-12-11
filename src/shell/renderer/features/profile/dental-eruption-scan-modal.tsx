@@ -374,7 +374,7 @@ export function DentalEruptionScanModal(props: DentalEruptionScanModalProps) {
 
               <div>
                 <p className="mb-1 text-[13px] text-[var(--nimi-text-muted)]">{i18nText('DentalEruptionScan.eventDate')}</p>
-                <DatePicker value={props.eventDate} onChange={props.onEventDateChange} />
+                <DatePicker value={props.eventDate} onValueChange={props.onEventDateChange} />
               </div>
             </>
           ) : null}

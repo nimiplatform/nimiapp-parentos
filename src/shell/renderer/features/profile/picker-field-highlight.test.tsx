@@ -41,7 +41,7 @@ describe('date/time picker field highlight', () => {
       clearTimeout(id);
     });
     const openSelector = kitDatePickerOpenSelector();
-    render(<DatePicker value="2026-09-28" onChange={vi.fn()} />);
+    render(<DatePicker value="2026-09-28" onValueChange={vi.fn()} />);
     const input = screen.getByRole('combobox');
     expect(input.matches(openSelector)).toBe(false);
 

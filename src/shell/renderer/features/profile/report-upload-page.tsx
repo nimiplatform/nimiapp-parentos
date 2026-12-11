@@ -431,9 +431,9 @@ export default function ReportUploadPage() {
                   <div onClick={(e) => e.stopPropagation()}>
                     <DatePicker
                       value={c.measuredAt}
-                      onChange={(nextDate) => updateCandidate(i, 'measuredAt', nextDate)}
+                      onValueChange={(nextDate) => updateCandidate(i, 'measuredAt', nextDate)}
                       className="text-[13px]"
-                      size="small"
+                      size="sm"
                     />
                   </div>
                 </div>

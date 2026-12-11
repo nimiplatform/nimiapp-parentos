@@ -34,6 +34,7 @@ export async function hasVoiceTranscriptionRuntime(): Promise<boolean> {
 // @nimi-authority: rule.parentos.jour.r008
 export async function transcribeVoiceObservation(input: {
   audioBlob: Blob;
+  signal?: AbortSignal;
   mimeType: string;
 }): Promise<VoiceObservationTranscription> {
   const mimeType = input.mimeType.trim();
@@ -57,11 +58,18 @@ export async function transcribeVoiceObservation(input: {
   const audioBytes = await input.audioBlob.arrayBuffer();
   const prepared = await prepareRecordedAudioForUpload(audioBytes, mimeType);
   const client = getParentOSNimiClient();
-  const uploaded = await client.ai.artifacts.upload(
-    prepared.mimeType === 'audio/flac'
-      ? { bytes: prepared.bytes, mimeType: prepared.mimeType, audioPreparation: { profile: 'canonical-pcm-v1' } }
-      : { bytes: prepared.bytes, mimeType: prepared.mimeType },
-  );
+  const source = await client.ai.artifacts.uploadStream({
+    body: prepared.bytes,
+    mimeType: prepared.mimeType,
+    signal: input.signal,
+  });
+  const uploaded = prepared.mimeType === 'audio/flac'
+    ? await client.ai.artifacts.upload({
+        source: { kind: 'artifact', artifactId: source.artifactId },
+        mimeType: 'audio/wav',
+        audioPreparation: { profile: 'canonical-pcm-v1' },
+      })
+    : source;
   const result = await runRuntimeSpeechTranscribe({
     runtime: {
       ai: createNimiLocalAppRuntimeScenarioJobClient(client.ai, { slotId: PARENTOS_SPEECH_SLOT_ID }),

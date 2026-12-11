@@ -6,9 +6,9 @@
   "private": true,
   "type": "module",
   "main": "dist-electron/main.js",
-  "packageManager": "pnpm@10.34.7",
+  "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": ">=24.22.3 <25",
+    "node": ">=24.24.0 <25.0.0",
     "pnpm": ">=10.0.0"
   },
   "scripts": {
@@ -66,10 +66,10 @@
     "@types/node": "^25.9.1",
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.3",
-    "@types/three": "^0.184.1",
+    "@types/three": "~0.187.0",
     "@vitejs/plugin-react": "^6.1.2",
     "ajv": "^8.20.0",
-    "electron": "^45.4.1",
+    "electron": "45.7.0",
     "esbuild": "0.28.1",
     "eslint": "^10.4.0",
     "globals": "^17.6.0",
@@ -82,7 +82,7 @@
     "vite": "^8.3.8",
     "vitest": "^4.1.7",
     "yaml": "^2.9.0",
-    "@nimiplatform/app-tools": "^0.16.0-rc.37",
+    "@nimiplatform/app-tools": "^0.16.0-rc.43",
     "@nimiplatform/nimi-coding": "0.7.1"
   },
   "dependencies": {
@@ -112,12 +112,12 @@
     "remark-gfm": "^4.0.1",
     "scheduler": "^0.27.0",
     "tailwind-merge": "^3.6.0",
-    "three": "^0.184.0",
+    "three": "~0.187.0",
     "zod": "4.4.3",
     "zustand": "^5.0.13",
-    "@nimiplatform/sdk": "^0.24.0-rc.20",
-    "@nimiplatform/app-shell": "^0.24.0-rc.32",
-    "@nimiplatform/kit": "^0.24.0-rc.32"
+    "@nimiplatform/sdk": "^0.25.0-rc.1",
+    "@nimiplatform/app-shell": "^0.25.0-rc.1",
+    "@nimiplatform/kit": "^0.25.0-rc.2"
   },
   "license": "MIT"
 }

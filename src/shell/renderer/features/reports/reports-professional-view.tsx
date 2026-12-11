@@ -58,7 +58,7 @@ interface ToggleProps {
 function Toggle({ checked, onChange, ariaLabel }: ToggleProps) {
   return (
     <span aria-label={ariaLabel} className="inline-flex shrink-0">
-      <KitToggle checked={checked} onChange={onChange} />
+      <KitToggle checked={checked} onValueChange={onChange} />
     </span>
   );
 }

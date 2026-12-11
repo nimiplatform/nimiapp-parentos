@@ -73,7 +73,7 @@ describe('HealthRecordModalShell', () => {
       <HealthRecordModalShell open size="M" ariaLabel="growth-record-modal" onClose={vi.fn()}>
         <ModalHeader title="添加生长记录" icon="📏" onClose={vi.fn()} />
         <ModalContent>
-          <DatePicker value="2026-05-14" onChange={vi.fn()} className="h-12" />
+          <DatePicker value="2026-05-14" onValueChange={vi.fn()} className="h-12" />
         </ModalContent>
       </HealthRecordModalShell>,
     );

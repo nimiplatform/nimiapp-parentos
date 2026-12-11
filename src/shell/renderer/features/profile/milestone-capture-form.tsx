@@ -218,7 +218,7 @@ export function MilestoneCaptureContent({ child, ageMonths, onSaved, onClose, he
           {milestone ? (
             <>
               <FormField label={i18nText('Milestone.capture.achievedDate')}>
-                <DatePicker value={date} onChange={setDate} className="h-12" />
+                <DatePicker value={date} onValueChange={setDate} className="h-12" />
               </FormField>
 
               <FormField label={i18nText('Milestone.capture.story')}>

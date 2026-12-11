@@ -99,7 +99,7 @@ export function DentalRecordFormBody(props: DentalRecordFormModalProps) {
         <div className="space-y-5">
           <FormGrid cols={2}>
             <FormField label={i18nText('Dental.form.eventDate')}>
-              <DatePicker value={props.formEventDate} onChange={props.setFormEventDate} className="h-12" />
+              <DatePicker value={props.formEventDate} onValueChange={props.setFormEventDate} className="h-12" />
             </FormField>
             <FormField label={i18nText('Dental.form.clinic')}>
               <TextField

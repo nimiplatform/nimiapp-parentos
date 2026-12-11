@@ -21,6 +21,7 @@ function isNodePackage(normalizedId: string, packageName: string): boolean {
 export default defineConfig(({ mode }) => {
   return {
     root: path.resolve(__dirname, 'src/shell/renderer'),
+    cacheDir: path.resolve(__dirname, 'node_modules/.vite/renderer'),
     envDir: __dirname,
     envPrefix: ['VITE_', 'NIMI_'],
     base: './',

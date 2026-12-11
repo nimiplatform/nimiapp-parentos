@@ -139,7 +139,7 @@ function RecordModal({ milestone, record, childId, ageMonths, onSave, onClose }:
           <p className="text-[14px] text-[var(--nimi-text-muted)]">{milestone.description}</p>
           <div>
             <label className="text-[13px] mb-1 block text-[var(--nimi-text-muted)]">{i18nText('Milestone.recordModal.achievedDate')}</label>
-            <DatePicker value={date} onChange={setDate} />
+            <DatePicker value={date} onValueChange={setDate} />
           </div>
           <div>
             <label className="text-[13px] mb-1 block text-[var(--nimi-text-muted)]">{i18nText('Milestone.recordModal.storyWithIcon')}</label>

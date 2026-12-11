@@ -445,8 +445,8 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
               ))}</div>
             </div>
             <div className="flex gap-3 mb-4">
-              <div className="flex-1"><label className="report-date-label">{i18nText('Reports.page.startDate')}</label><DatePicker value={periodStart} onChange={(v) => handleDateChange('start', v)} size="small" /></div>
-              <div className="flex-1"><label className="report-date-label">{i18nText('Reports.page.endDate')}</label><DatePicker value={periodEnd} onChange={(v) => handleDateChange('end', v)} size="small" /></div>
+              <div className="flex-1"><label className="report-date-label">{i18nText('Reports.page.startDate')}</label><DatePicker value={periodStart} onValueChange={(v) => handleDateChange('start', v)} size="sm" /></div>
+              <div className="flex-1"><label className="report-date-label">{i18nText('Reports.page.endDate')}</label><DatePicker value={periodEnd} onValueChange={(v) => handleDateChange('end', v)} size="sm" /></div>
             </div>
             <Button onClick={() => void handleGenerate()} loading={generateState === 'saving'}
               fullWidth tone="primary" className="report-generate-button">

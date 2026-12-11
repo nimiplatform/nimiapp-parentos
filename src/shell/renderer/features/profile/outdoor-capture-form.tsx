@@ -71,7 +71,7 @@ export function OutdoorCaptureContent({ child, onSaved, onClose, linkedReminder 
       <ModalContent>
         <div className="space-y-5">
           <FormField label={i18nText('Outdoor.capture.activityDate')}>
-            <DatePicker value={activityDate} onChange={setActivityDate} className="h-12" />
+            <DatePicker value={activityDate} onValueChange={setActivityDate} className="h-12" />
           </FormField>
 
           <FormField label={i18nText('Outdoor.capture.durationMinutes')}>

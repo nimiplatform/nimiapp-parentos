@@ -128,7 +128,7 @@ export function SleepFormContent({ child, initialRecord, onSaved, onClose }: Sle
         <div className="space-y-5">
           <FormGrid cols={3}>
             <FormField label={i18nText('Sleep.form.date')}>
-              <DatePicker value={formSleepDate} onChange={setFormSleepDate} className="h-12" />
+              <DatePicker value={formSleepDate} onValueChange={setFormSleepDate} className="h-12" />
             </FormField>
             <FormField label={i18nText('Sleep.form.bedtime')}>
               <TimePickerInput value={formBedtime} onChange={setFormBedtime} icon={Moon} />

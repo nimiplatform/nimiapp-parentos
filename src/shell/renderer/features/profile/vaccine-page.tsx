@@ -110,7 +110,7 @@ function VaccineRecordModal({ rule, childId, birthDate, existing, onSave, onClos
           <p className="text-[14px] text-[var(--nimi-text-muted)]">{rule.description}</p>
           <div>
             <label className="text-[13px] mb-1 block text-[var(--nimi-text-muted)]">{i18nText('Vaccine.field.vaccinatedAt')}</label>
-            <DatePicker value={date} onChange={setDate} />
+            <DatePicker value={date} onValueChange={setDate} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

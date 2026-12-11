@@ -277,13 +277,13 @@ function MedicalEventsFormBody({
 
               <FormGrid cols={2}>
                 <FormField label={i18nText('MedicalEvents.form.visitDate')}>
-                  <DatePicker value={formEventDate} onChange={setFormEventDate} className="h-12" />
+                  <DatePicker value={formEventDate} onValueChange={setFormEventDate} className="h-12" />
                 </FormField>
                 <FormField label={formShowEndDate ? i18nText('MedicalEvents.form.endDate') : i18nText('MedicalEvents.form.addEndDate')}>
                   {formShowEndDate ? (
                     <div className="flex items-center gap-2">
                       <div className="flex-1">
-                        <DatePicker value={formEndDate} onChange={setFormEndDate} allowClear className="h-12" />
+                        <DatePicker value={formEndDate} onValueChange={setFormEndDate} allowClear className="h-12" />
                       </div>
                       <button
                         onClick={() => {

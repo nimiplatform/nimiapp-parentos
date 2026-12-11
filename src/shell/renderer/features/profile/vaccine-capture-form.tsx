@@ -120,7 +120,7 @@ export function VaccineCaptureContent({ child, onSaved, onClose }: VaccineCaptur
               ) : null}
               <FormGrid cols={2}>
                 <FormField label={i18nText('Vaccine.field.vaccinatedAt')} required>
-                  <DatePicker value={date} onChange={setDate} className="h-12" />
+                  <DatePicker value={date} onValueChange={setDate} className="h-12" />
                 </FormField>
                 <FormField label={i18nText('Vaccine.field.hospital')}>
                   <TextField
