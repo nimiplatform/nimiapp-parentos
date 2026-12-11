@@ -500,7 +500,6 @@ export function findRuntimeHelperBoundaryErrors(parentosAiRuntimeSource: string)
 export function findSettingsPrivacyErrors(input: {
   manifestSource: string;
   aiSettingsSurfaceSources: SourceFile[];
-  aiConfigEditorSource: string;
   aiConfigSource: string;
   privacyAiCopy: ReadonlyArray<{ locale: string; text: string }>;
 }) {
@@ -523,14 +522,9 @@ export function findSettingsPrivacyErrors(input: {
     }
   }
 
-  for (const marker of [
-    '<nimi-model-pill slot-id="main"',
-    '<nimi-model-pill slot-id="speech"',
-    "openModelDrawer('main')",
-    "openModelDrawer('speech')",
-  ]) {
-    if (!input.aiConfigEditorSource.includes(marker)) {
-      errors.push(`parentos-ai-config-editor.tsx must delegate model configuration to the Nimi App Shell (missing ${marker})`);
+  for (const file of input.aiSettingsSurfaceSources) {
+    if (/<nimi-(?:status|model)-pill\b/u.test(file.content)) {
+      errors.push(`ParentOS settings must leave the edge controls to App Shell (${file.path})`);
     }
   }
 
@@ -660,7 +654,6 @@ export function runAiBoundaryCheck() {
   const aiSettingsSurfacePaths = [
     resolve(SRC, 'features/settings/ai-settings-page.tsx'),
     resolve(SRC, 'features/settings/parentos-ai-config.ts'),
-    resolve(SRC, 'features/settings/parentos-ai-config-editor.tsx'),
     resolve(SRC, 'features/settings/parentos-ai-runtime.ts'),
     resolve(SRC, 'features/settings/parentos-ai-text-turn.ts'),
   ];
@@ -679,7 +672,6 @@ export function runAiBoundaryCheck() {
   const settingsErrors = findSettingsPrivacyErrors({
     manifestSource: readFileSync(resolve(ROOT, 'nimi.app.yaml'), 'utf-8'),
     aiSettingsSurfaceSources,
-    aiConfigEditorSource: readFileSync(resolve(SRC, 'features/settings/parentos-ai-config-editor.tsx'), 'utf-8'),
     aiConfigSource: readFileSync(resolve(SRC, 'features/settings/parentos-ai-config.ts'), 'utf-8'),
     privacyAiCopy,
   });

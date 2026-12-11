@@ -9,15 +9,6 @@ import AiSettingsPage from './ai-settings-page.js';
 
 const probeParentosNimiAccessMock = vi.fn();
 const readParentosAIConfigMock = vi.fn();
-const openDesktopIntentMock = vi.fn();
-const openModelDrawerMock = vi.fn();
-
-vi.mock('@nimiplatform/app-shell', () => ({
-  getNimiShell: () => ({
-    openModelDrawer: openModelDrawerMock,
-  }),
-}));
-
 vi.mock('../../infra/runtime-status.js', () => ({
   probeParentosNimiAccess: () => probeParentosNimiAccessMock(),
 }));
@@ -25,10 +16,6 @@ vi.mock('../../infra/runtime-status.js', () => ({
 vi.mock('./parentos-ai-config.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./parentos-ai-config.js')>()),
   readParentosAIConfig: (slotId?: string) => readParentosAIConfigMock(slotId),
-}));
-
-vi.mock('@nimiplatform/kit/shell/renderer/bridge', () => ({
-  openDesktopIntent: (request: unknown) => openDesktopIntentMock(request),
 }));
 
 if (!window.HTMLElement.prototype.scrollIntoView) {
@@ -155,14 +142,6 @@ describe('AiSettingsPage', () => {
     readParentosAIConfigMock.mockReset().mockImplementation(async (slotId?: string) => (
       slotId === 'speech' ? NOT_CONFIGURED : { state: 'ready', snapshot: DECLARED_SNAPSHOT }
     ));
-    openModelDrawerMock.mockReset();
-    openDesktopIntentMock.mockReset().mockResolvedValue({
-      status: 'accepted',
-      confirmation: 'desktop-accepted',
-      bridgeId: 'desktop-open-bridge-1',
-      requestId: 'desktop-open-request-1',
-      appliedTarget: 'open-apps',
-    });
   });
 
   function renderPage() {
@@ -175,48 +154,22 @@ describe('AiSettingsPage', () => {
     );
   }
 
-  function capabilityRow(container: HTMLElement, contract: string) {
-    return container.querySelector(`[data-nimi-model-config-capability="${contract}"]`);
-  }
-
-  it('renders the Nimi access posture and App Shell model pills for declared slots', async () => {
+  it('shows feature readiness and points to the single Nimi control at the window edge', async () => {
     const { container } = renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByText('AI 设置')).toBeTruthy();
-    });
-    await waitFor(() => {
-      expect(container.textContent).toContain('已连接');
-      expect(container.textContent).toContain('AI 模型');
-      expect(container.textContent).toContain('已保存 1 项设置');
-      expect(capabilityRow(container, 'text.generate')?.textContent).toContain('文本生成');
-      expect(capabilityRow(container, 'audio.transcribe')?.textContent).toContain('语音转写');
-    });
-    expect(container.querySelector('[data-nimi-model-config-owner="app-ai-config"]')?.getAttribute('data-nimi-model-config-app-id'))
-      .toBe('nimi.parentos');
-    expect(container.querySelector('nimi-model-pill[slot-id="main"]')).toBeTruthy();
-    expect(container.querySelector('nimi-model-pill[slot-id="speech"]')).toBeTruthy();
+    await screen.findByText('已保存 1 项设置');
+    expect(container.textContent).toContain('窗口侧边');
+    expect(container.querySelector('nimi-model-pill, nimi-status-pill')).toBeNull();
   });
 
-  it('opens the Nimi Shell model drawer for main and speech slots and refreshes on slot changes', async () => {
-    const { container } = renderPage();
-
-    const mainBtn = await screen.findByTestId('parentos-slot-configure:main');
-    const speechBtn = await screen.findByTestId('parentos-slot-configure:speech');
-    await waitFor(() => expect((mainBtn as HTMLButtonElement).disabled).toBe(false));
-
-    fireEvent.click(mainBtn);
-    expect(openModelDrawerMock).toHaveBeenCalledWith('main');
-
-    fireEvent.click(speechBtn);
-    expect(openModelDrawerMock).toHaveBeenCalledWith('speech');
-
-    const readsBefore = readParentosAIConfigMock.mock.calls.length;
+  it('refreshes feature availability when a model changes in the shell', async () => {
+    renderPage();
+    const advisor = await screen.findByText('成长顾问');
+    await waitFor(() => expect(advisor.parentElement?.textContent).toContain('本地模型'));
+    readParentosAIConfigMock.mockResolvedValue(NOT_CONFIGURED);
     await act(async () => {
       document.dispatchEvent(new CustomEvent('nimi:slot-change', { detail: { slotId: 'main' } }));
     });
-    await waitFor(() => expect(readParentosAIConfigMock.mock.calls.length).toBeGreaterThan(readsBefore));
-    expect(container.querySelector('nimi-model-pill[slot-id="main"]')).toBeTruthy();
+    await waitFor(() => expect(advisor.parentElement?.textContent).toContain('尚未选择模型'));
   });
 
   it('distinguishes configured, configurable, and unsupported features and names the route', async () => {
@@ -322,25 +275,6 @@ describe('AiSettingsPage', () => {
     expect(details).toBeTruthy();
     expect(details?.textContent).toContain('runtime-service-unavailable');
     expect(screen.getByRole('button', { name: '重试连接' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '在 Nimi 中管理' })).toBeNull();
-  });
-
-  it('offers direct self-owner configuration with an optional Nimi handoff', async () => {
-    readParentosAIConfigMock.mockResolvedValue(NOT_CONFIGURED);
-
-    const { container } = renderPage();
-
-    await waitFor(() => {
-      expect(capabilityRow(container, 'text.generate')?.textContent).toContain('用于成长顾问、成长报告、日记标记和智能摘要。');
-      expect(container.textContent).toContain('编辑同一份设置');
-    });
-    const configureButton = screen.getByRole('button', { name: '在 Nimi 中管理' });
-    fireEvent.click(configureButton);
-    await waitFor(() => {
-      expect(openDesktopIntentMock).toHaveBeenCalledWith({
-        intent: { kind: 'open-apps', appId: 'nimi.parentos', section: 'ai-models' },
-      });
-    });
   });
 
   it('directs a trust failure to connection repair without asking to change models', async () => {
@@ -352,13 +286,12 @@ describe('AiSettingsPage', () => {
     const { container } = renderPage();
     await screen.findByText('Nimi 运行时校验未通过');
     expect(container.textContent).toContain('无需清除现有模型配置');
-    expect(screen.queryByRole('button', { name: '在 Nimi 中管理' })).toBeNull();
-    expect(container.querySelector('[data-nimi-model-config-capability]')).toBeNull();
+    expect(screen.queryByText('已保存 1 项设置')).toBeNull();
 
     probeParentosNimiAccessMock.mockResolvedValue({ state: 'ready', reasonCode: 'session-bound', actionHint: '', retryable: false });
     readParentosAIConfigMock.mockResolvedValue(NOT_CONFIGURED);
     fireEvent.click(screen.getByRole('button', { name: '重试连接' }));
-    await waitFor(() => expect(capabilityRow(container, 'text.generate')).toBeTruthy());
+    await waitFor(() => expect(container.textContent).toContain('尚未选择模型'));
     expect(screen.queryByText('Nimi 运行时校验未通过')).toBeNull();
   });
 
@@ -370,7 +303,7 @@ describe('AiSettingsPage', () => {
     expect(advisor.parentElement?.textContent).not.toContain('尚未选择模型');
   });
 
-  it('invalidates cached readiness and disables drawer triggers when refresh fails', async () => {
+  it('hides stale readiness when refresh fails', async () => {
     renderPage();
     const advisor = await screen.findByText('成长顾问');
     await waitFor(() => expect(advisor.parentElement?.textContent).toContain('本地模型'));
@@ -379,14 +312,12 @@ describe('AiSettingsPage', () => {
     await waitFor(() => expect(advisor.parentElement?.textContent).toContain('配置未读取，待确认'));
     expect(advisor.parentElement?.textContent).not.toContain('本地模型');
     expect(screen.queryByText('已保存 1 项设置')).toBeNull();
-    expect((screen.getByTestId('parentos-slot-configure:main') as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId('parentos-slot-configure:speech') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('ignores an older refresh that completes after a newer failed refresh', async () => {
     let completeOldRead!: (value: unknown) => void;
     const { container } = renderPage();
-    await waitFor(() => expect(capabilityRow(container, 'text.generate')).toBeTruthy());
+    await screen.findByText('已保存 1 项设置');
     readParentosAIConfigMock.mockImplementationOnce(() => new Promise((resolve) => { completeOldRead = resolve; }));
     fireEvent.click(screen.getByRole('button', { name: '刷新状态' }));
     readParentosAIConfigMock.mockResolvedValue({ state: 'unavailable', reasonCode: 'runtime-service-unavailable' });
@@ -395,24 +326,5 @@ describe('AiSettingsPage', () => {
     await act(async () => { completeOldRead({ state: 'ready', snapshot: DECLARED_SNAPSHOT }); });
     expect(container.textContent).toContain('配置未读取，待确认');
     expect(screen.queryByText('已保存 1 项设置')).toBeNull();
-  });
-
-  it('shows a manual path when the Nimi configuration handoff fails', async () => {
-    readParentosAIConfigMock.mockResolvedValue(NOT_CONFIGURED);
-    openDesktopIntentMock.mockResolvedValue({
-      status: 'rejected',
-      reasonCode: 'desktop-open-host-unavailable',
-      actionHint: 'check_desktop_runtime_bridge',
-      retryable: true,
-    });
-
-    renderPage();
-
-    const configureButton = await screen.findByRole('button', { name: '在 Nimi 中管理' });
-    fireEvent.click(configureButton);
-    await waitFor(() => {
-      expect(screen.getByText('未能打开 Nimi 管理页')).toBeTruthy();
-      expect(screen.getByText('请手动打开 Nimi，进入「应用 > ParentOS > AI 模型」。连接恢复后也可留在本页配置模型。')).toBeTruthy();
-    });
   });
 });

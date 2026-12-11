@@ -211,14 +211,8 @@ describe('check-parentos-ai-boundary', () => {
   const settingsPrivacyInput = () => ({
     manifestSource: 'app_id: nimi.parentos\napp_access:\n  - runtime.consume\n',
     aiSettingsSurfaceSources: [
-      { path: 'src/shell/renderer/features/settings/ai-settings-page.tsx', content: '<ParentosAIConfigEditor />' },
+      { path: 'src/shell/renderer/features/settings/ai-settings-page.tsx', content: '<FeatureStatus />' },
     ],
-    aiConfigEditorSource: [
-      '<nimi-model-pill slot-id="main" />',
-      '<nimi-model-pill slot-id="speech" />',
-      "getNimiShell()?.openModelDrawer('main')",
-      "getNimiShell()?.openModelDrawer('speech')",
-    ].join('\n'),
     aiConfigSource: "export const PARENTOS_TEXT_CAPABILITY_CONTRACT = 'text.generate';",
     privacyAiCopy: [
       { locale: 'en', text: 'With a Cloud model, the input a request needs is sent through Nimi to the cloud service you chose.' },
@@ -241,11 +235,10 @@ describe('check-parentos-ai-boundary', () => {
           content: "{ reasonCode: 'parentos-ai-cloud-route-not-admitted' }",
         },
         {
-          path: 'src/shell/renderer/features/settings/parentos-ai-config-editor.tsx',
-          content: "allowedRoutes={['local']}",
+          path: 'src/shell/renderer/features/settings/ai-settings-page.tsx',
+          content: "<nimi-status-pill /> allowedRoutes={['local']}",
         },
       ],
-      aiConfigEditorSource: 'createNimiLocalAIConfigCapabilityIntent({})',
       aiConfigSource: "scopeRef: { ownerId: 'nimi.parentos' }, connectorId: 'openai-main'; client.aiConfig.overwrite([])",
       privacyAiCopy: [
         { locale: 'en', text: 'Current AI features use local models through Nimi; cloud model configurations are rejected.' },
@@ -256,8 +249,8 @@ describe('check-parentos-ai-boundary', () => {
     expect(errors).toEqual(expect.arrayContaining([
       'nimi.app.yaml must not narrow AIConfig route choices with ai_config_ui',
       'AI settings must not reject or narrow the Cloud route (parentos-ai-cloud-route-not-admitted in src/shell/renderer/features/settings/parentos-ai-config.ts)',
-      'AI settings must not reject or narrow the Cloud route (allowedRoutes= in src/shell/renderer/features/settings/parentos-ai-config-editor.tsx)',
-      'parentos-ai-config-editor.tsx must delegate model configuration to the Nimi App Shell (missing <nimi-model-pill slot-id="main")',
+      'AI settings must not reject or narrow the Cloud route (allowedRoutes= in src/shell/renderer/features/settings/ai-settings-page.tsx)',
+      'ParentOS settings must leave the edge controls to App Shell (src/shell/renderer/features/settings/ai-settings-page.tsx)',
       'PrivacySettings.ai.body (en) must explain what a Cloud route sends instead of claiming local-only AI',
       'PrivacySettings.ai.body (zh) must explain what a Cloud route sends instead of claiming local-only AI',
       'ParentOS AI config must recognize the portable text.generate capability intent',

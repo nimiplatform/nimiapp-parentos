@@ -1,5 +1,5 @@
 import { createNimiClient, type NimiAppRuntimeClient } from '@nimiplatform/sdk';
-import type { NimiCurrentUserDisplay, NimiLocalAppClient } from '@nimiplatform/sdk/app';
+import type { NimiLocalAppClient } from '@nimiplatform/sdk/app';
 import type { NimiAppSession, NimiAppSessionSnapshot, NimiShellElement } from '@nimiplatform/app-shell';
 import {
   createNimiLocalAppStandardShellSurface,
@@ -77,24 +77,6 @@ export function getParentOSNimiClient(): ParentOSNimiClient {
     throw new Error('ParentOS Nimi client is not initialized. Run bootstrap before using Runtime surfaces.');
   }
   return parentOSNimiClient;
-}
-
-export async function getParentOSCurrentUser(): Promise<NimiCurrentUserDisplay | null> {
-  if (isParentOSWebMode()) {
-    const identity = getParentOSWebSnapshot()?.identity;
-    if (!identity || identity.status !== 'signed-in' || !identity.user) {
-      return null;
-    }
-    return {
-      displayName: identity.user.displayName,
-      handle: identity.user.handle ?? '',
-      avatarUrl: identity.user.avatarUrl ?? null,
-    };
-  }
-  if (!parentOSNimiClient) {
-    return null;
-  }
-  return await parentOSNimiClient.currentUser.get();
 }
 
 export function subscribeParentOSSessionInvalidated(listener: () => void): () => void {

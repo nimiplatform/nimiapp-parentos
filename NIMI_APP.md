@@ -25,7 +25,7 @@ ParentOS is available in both **Desktop (Windows x64 / macOS arm64)** and **Host
 
 ### 4. Growth Advisor & AI Model Routing
 - Ask everyday parenting questions in **Advisor** grounded in your child's recent local records and reviewed reference domains.
-- Open **Settings → AI settings** to independently choose a **Local** or **Cloud** route for **Text generation** (`text.generate`) and **Audio transcription** (`audio.transcribe`). When no AI model is configured or available, all local profile, curve, reminder, and journal features continue to work independently.
+- Choose writing and transcription models with the **Nimi** button at the edge of the window. **Settings → AI settings** shows where each request runs. Profiles, charts, reminders and journal entries work without a model.
 - **Non-diagnostic boundary**: AI responses are strictly for everyday parenting reflection and general context. ParentOS never provides clinical diagnoses, mental health evaluations, comparative child rankings, medication guidance, or treatment plans. Always consult a qualified professional when you have questions about your child's health or development.
 
 ### 5. Navigation & Unsaved Draft Protection

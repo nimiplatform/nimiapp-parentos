@@ -43,7 +43,7 @@ function reasonCodeFromUnknownError(error: unknown): string {
 }
 
 // ParentOS reads its covered self-owner AIConfig per declared slot; editing is
-// owned by the Nimi App Shell (nimi-model-pill / Model Drawer) and Nimi Home.
+// owned by the Nimi App Shell (side menu) and Nimi Home.
 export async function readParentosAIConfig(slotId?: ParentosAISlotId): Promise<
   | { readonly state: 'ready'; readonly snapshot: ParentosAIConfigSnapshot }
   | { readonly state: 'not-configured'; readonly reasonCode: 'ai-config-not-found'; readonly snapshot: ParentosAIConfigSnapshot }

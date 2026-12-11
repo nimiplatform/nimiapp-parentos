@@ -13,7 +13,6 @@ import { ReminderActivityBridge } from './features/reminders/reminder-activity-b
 import { ParentOSNavigationProvider, useParentOSNavigation } from './app-shell/app-navigation.js';
 import { useAppStore } from './app-shell/app-store.js';
 import { useParentOSWebView } from './infra/web-workspace.js';
-import { isParentOSWebMode } from './infra/parentos-nimi-client.js';
 import appPackage from '../../../package.json';
 
 function createParentOSQueryClient() {
@@ -30,19 +29,15 @@ function ParentOSFrame() {
   const ready = useAppStore(state => state.bootstrapReady);
   const hasChild = useAppStore(state => state.children.some(child => child.childId === state.activeChildId));
   const locale: 'zh' | 'en' = i18n.language.startsWith('zh') ? 'zh' : 'en';
-  const webMode = isParentOSWebMode();
   const webView = useParentOSWebView();
   return <div className="flex h-full min-h-0 flex-col overflow-hidden">
-    <div className="flex shrink-0 items-center justify-between gap-3">
-      <div className="min-w-0 flex-1">
-        <NimiAppChrome metadata={{ name: 'ParentOS', version: appPackage.version, license: appPackage.license }} locale={locale}
-          navigation={owner.navigation} navigationEnabled={ready}
-          sidebar={ready && hasChild ? { visible: sidebarVisible, onVisibleChange: setSidebarVisible } : undefined} />
-      </div>
-      <div className="shrink-0 pr-3" data-testid={webMode ? 'parentos-web-account-bar' : 'parentos-account-bar'}>
-        <nimi-status-pill variant="compact" align="end" />
-      </div>
-    </div>
+    <NimiAppChrome
+      metadata={{ name: 'ParentOS', version: appPackage.version, license: appPackage.license }}
+      locale={locale}
+      navigation={owner.navigation}
+      navigationEnabled={ready}
+      sidebar={ready && hasChild ? { visible: sidebarVisible, onVisibleChange: setSidebarVisible } : undefined}
+    />
     <div className="relative min-h-0 flex-1 overflow-hidden [contain:layout]">
       <AppBootstrapBoundary>{webView?.scope !== null && <><ReminderActivityBridge /><ChildDirectoryBridge /></>}<ShellLayout sidebarVisible={sidebarVisible}>
         <div data-testid="parentos-app-routed-surface" className="h-full"><AppRoutes /></div>

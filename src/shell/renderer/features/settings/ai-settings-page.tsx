@@ -10,7 +10,6 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { Button, Surface, buttonVariants, cn } from '@nimiplatform/kit/ui';
-import { openDesktopIntent } from '@nimiplatform/kit/shell/renderer/bridge';
 import {
   readParentosAIConfig,
   hasReadyParentosCapability,
@@ -21,12 +20,10 @@ import {
   type ParentosAISlotId,
 } from './parentos-ai-config.js';
 import { useParentOSWebView } from '../../infra/web-workspace.js';
-import { ParentosAIConfigEditor } from './parentos-ai-config-editor.js';
 import {
   probeParentosNimiAccess,
   type ParentosNimiAccessPosture,
 } from '../../infra/runtime-status.js';
-import { isParentOSWebMode } from '../../infra/parentos-nimi-client.js';
 import { isParentosAISurfaceExecutable } from './parentos-ai-surface-policy.js';
 import { i18nText } from '../../i18n/index.js';
 
@@ -50,8 +47,6 @@ type SlotConfigState = {
   readonly snapshot: ParentosAIConfigSnapshot | null;
   readonly reasonCode: string | null;
 };
-
-const PARENTOS_APP_ID = 'nimi.parentos';
 
 const PARENTOS_AI_FEATURE_ROWS: readonly ParentosAIFeatureRow[] = [
   { labelKey: 'AISettings.features.advisor', supported: isParentosAISurfaceExecutable('parentos.advisor'), capabilityContract: 'text.generate', slotId: PARENTOS_TEXT_SLOT_ID },
@@ -122,24 +117,8 @@ function featureStatusLabelKey(status: ParentosAIFeatureStatus): string {
 
 // @nimi-authority: rule.parentos.shell.r006
 export default function AiSettingsPage() {
-  const webView = useParentOSWebView();
   const { t } = useTranslation();
-  if (!webView) return <DesktopAiSettingsPage />;
-  return <div className="h-full overflow-y-auto">
-    <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
-      <DestinationLink destination={{ id: '/settings' }} className="inline-flex items-center gap-1 text-sm">
-        <ChevronLeft size={16} />{t('AISettings.page.backToSettings')}
-      </DestinationLink>
-      <h1 className="mb-2 mt-4 text-2xl font-bold">{t('AISettings.page.title')}</h1>
-      <p className="mb-5 text-sm text-[var(--nimi-text-muted)]">{t('AISettings.declared.description')}</p>
-      {webView.scope ? <ParentosAIConfigEditor />
-        : <p role="status">{t('AISettings.features.needsAccess')}</p>}
-    </main>
-  </div>;
-}
-
-function DesktopAiSettingsPage() {
-  const { t } = useTranslation();
+  const webScope = useParentOSWebView()?.scope;
   const [posture, setPosture] = useState<ParentosNimiAccessPosture | null>(null);
   const [slotConfigs, setSlotConfigs] = useState<Record<ParentosAISlotId, SlotConfigState>>({
     main: { snapshot: null, reasonCode: null },
@@ -147,8 +126,6 @@ function DesktopAiSettingsPage() {
   });
   const [aiConfigLoaded, setAiConfigLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [ownerHandoffPending, setOwnerHandoffPending] = useState(false);
-  const [ownerHandoffFailure, setOwnerHandoffFailure] = useState<string | null>(null);
   const refreshSequence = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -181,43 +158,22 @@ function DesktopAiSettingsPage() {
   useEffect(() => {
     void refresh();
     return () => { refreshSequence.current += 1; };
-  }, [refresh]);
+  }, [refresh, webScope]);
 
   useEffect(() => {
-    const refreshOnFocus = () => { void refresh(); };
+    const refreshStatus = () => { void refresh(); };
     const refreshOnVisibility = () => {
       if (document.visibilityState === 'visible') void refresh();
     };
-    window.addEventListener('focus', refreshOnFocus);
+    document.addEventListener('nimi:slot-change', refreshStatus);
+    window.addEventListener('focus', refreshStatus);
     document.addEventListener('visibilitychange', refreshOnVisibility);
     return () => {
-      window.removeEventListener('focus', refreshOnFocus);
+      document.removeEventListener('nimi:slot-change', refreshStatus);
+      window.removeEventListener('focus', refreshStatus);
       document.removeEventListener('visibilitychange', refreshOnVisibility);
     };
   }, [refresh]);
-
-  // @nimi-authority: rule.parentos.shell.r001
-  const openOwnerConfiguration = useCallback(async () => {
-    if (ownerHandoffPending) return;
-    setOwnerHandoffPending(true);
-    setOwnerHandoffFailure(null);
-    try {
-      const result = await openDesktopIntent({
-        intent: { kind: 'open-apps', appId: PARENTOS_APP_ID, section: 'ai-models' },
-      });
-      if (result.status === 'rejected') {
-        setOwnerHandoffFailure(result.reasonCode);
-      }
-    } catch (error) {
-      const reasonCode = error && typeof error === 'object'
-        && 'reasonCode' in error && typeof error.reasonCode === 'string'
-        ? error.reasonCode
-        : 'desktop-open-host-unavailable';
-      setOwnerHandoffFailure(reasonCode);
-    } finally {
-      setOwnerHandoffPending(false);
-    }
-  }, [ownerHandoffPending]);
 
   const postureReady = posture?.state === 'ready';
   const mainReason = slotConfigs.main.reasonCode;
@@ -372,37 +328,13 @@ function DesktopAiSettingsPage() {
           <p className="mt-0.5 text-[13px] leading-[1.6] text-[var(--nimi-text-muted)]">
             {i18nText('AISettings.declared.description')}
           </p>
-          {!aiConfigLoaded || !configReadFailed || hasAnyRetainedSnapshot ? (
-            <ParentosAIConfigEditor
-              disabled={!postureReady || !configCurrent}
-              onSlotChange={() => void refresh()}
-            />
-          ) : null}
-          {aiConfigLoaded && !configReadFailed && !isParentOSWebMode() ? (
-            <div className="mt-4 flex flex-col gap-3 border-t border-[var(--nimi-border-subtle)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[12px] leading-5 text-[var(--nimi-text-muted)]">
-                {t('AISettings.declared.platformManaged')}
-              </p>
-              <Button
-                type="button"
-                tone="secondary"
-                size="sm"
-                disabled={ownerHandoffPending}
-                onClick={() => void openOwnerConfiguration()}
-              >
-                {t(ownerHandoffPending
-                  ? 'AISettings.declared.openingOwnerConfiguration'
-                  : 'AISettings.declared.openOwnerConfiguration')}
-              </Button>
-            </div>
-          ) : null}
-          {configReadFailed ? (
+          {configReadFailed && postureReady ? (
             <div className="mt-3 rounded-[var(--nimi-radius-md)] border border-[var(--nimi-border-subtle)] bg-[var(--nimi-surface-panel)] px-4 py-3" role="status">
               <p className="text-[13px] font-semibold text-[var(--nimi-text-primary)]">
                 {t('AISettings.declared.loadFailed')}
               </p>
               <p className="mt-1 text-[12px] leading-5 text-[var(--nimi-text-muted)]">
-                {t(postureReady ? 'AISettings.declared.loadFailedGuidance' : 'AISettings.declared.waitingForAccess')}
+                {t('AISettings.declared.loadFailedGuidance')}
               </p>
               {hasAnyRetainedSnapshot ? <p className="mt-1 text-[12px] leading-5 text-[var(--nimi-text-muted)]">{t('AISettings.declared.stale')}</p> : null}
               <Button type="button" tone="secondary" size="sm" className="mt-3" disabled={refreshing} onClick={() => void refresh()}>
@@ -416,31 +348,12 @@ function DesktopAiSettingsPage() {
               </details>
             </div>
           ) : null}
-          {ownerHandoffFailure ? (
-            <div className="mt-3 rounded-[var(--nimi-radius-md)] border border-[color-mix(in_srgb,var(--nimi-status-warning)_28%,var(--nimi-border-subtle))] bg-[color-mix(in_srgb,var(--nimi-status-warning)_7%,var(--nimi-surface-panel))] px-4 py-3" role="alert">
-              <p className="text-[13px] font-semibold text-[var(--nimi-text-primary)]">
-                {t('AISettings.declared.ownerHandoffFailed')}
-              </p>
-              <p className="mt-1 text-[12px] leading-5 text-[var(--nimi-text-secondary)]">
-                {t('AISettings.declared.ownerHandoffFallback')}
-              </p>
-              <details className="mt-2">
-                <summary className="cursor-pointer text-xs font-semibold text-[var(--nimi-text-muted)]">
-                  {t('AISettings.access.technicalDetails')}
-                </summary>
-                <p className="mt-1 break-words text-xs leading-5 text-[var(--nimi-text-muted)]">{ownerHandoffFailure}</p>
-              </details>
-            </div>
-          ) : null}
         </Surface>
 
         <Surface tone="card" material="solid" elevation="base" padding="lg" className="parentos-radius-xl p-5">
           <h2 className="text-[16px] font-bold text-[var(--nimi-text-primary)]">{i18nText('AISettings.features.title')}</h2>
           <p className="mt-0.5 text-[13px] leading-[1.6] text-[var(--nimi-text-muted)]">
             {i18nText('AISettings.features.description')}
-          </p>
-          <p className="mt-2 text-[12px] leading-5 text-[var(--nimi-text-muted)]">
-            {t('AISettings.features.configurationHint')}
           </p>
           <div className="mt-4 space-y-2">
             {PARENTOS_AI_FEATURE_ROWS.map((row) => {
