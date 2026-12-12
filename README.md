@@ -1,92 +1,23 @@
-The pnpm lockfile selects SDK `0.25.0-rc.1`, Kit `0.25.0-rc.2`, App Tools `0.16.0-rc.43`, and Nimi Coding `0.7.1` from the npm registry for desktop and same-machine Web development. Home shows the user guide in `NIMI_APP.md`.
+# ParentOS · 成长底稿
 
-On Windows x64, the source Home library launched the existing ParentOS development registration. A journal entry saved in the App reappeared after stopping and restarting it. Installed Home `0.2.5-rc.15` also supervised ParentOS with its published Kit rc.22 native module. In that session the saved entry appeared in the Keepsakes filter after marking it and left the filter after unmarking it. The title bar spanned the window. About and Keyboard shortcuts had a visible header close button, and closing Keyboard shortcuts restored focus to Help. The focus check used DevTools foreground emulation while Chrome covered the App window.
+Record measurements, journal entries and milestones for each child. The [user guide](NIMI_APP.md) and [中文使用指南](NIMI_APP.zh-CN.md) cover the family timeline, reports and browser access.
 
-The earlier Kit 0.22.1 verification covered public-registry and frozen-lockfile installs, App Tools checks, type and Host builds, and opening the existing child profile and settings in Home-supervised macOS development.
+## Where information goes
 
-[App introduction and usage](NIMI_APP.md)
+The Electron app uses a Rust sidecar and SQLite for family records. Photos and recordings live in the local media directory. Keep a backup before changing computers. The browser works with the connected primary PC.
 
-# ParentOS (成长底稿)
+Measurements, reminders and notes work without a model. The Nimi button on the side selects the writing and transcription models independently. **AI features and data use** shows availability and where each request runs. A cloud service receives the records or audio needed for that request. Family records are not automatically backed up to the cloud.
 
-> A private, local-first operating system for lifelong child development and family memories.
+The growth advisor provides general parenting information. It cannot diagnose a condition or prescribe treatment.
 
-ParentOS helps parents record their child's growth measurements, milestone observations, and daily family moments. By combining structured developmental milestones with local-first privacy and non-diagnostic AI support, ParentOS gives families a safe, durable digital chronicle that remains 100% under their own ownership.
+## Development
 
----
+Install stable Rust and Cargo alongside the Node and pnpm versions in `package.json`. Sign in to Nimi Home and enable Developer Mode. Run `pnpm install --frozen-lockfile` and `pnpm dev`. Use `pnpm exec nimi-app dev --list-registrations` and `pnpm exec nimi-app dev --resume <selector>` to return to an existing family workspace. For the browser use `pnpm run dev:web`.
 
-## Key Features
+Run `pnpm run typecheck`, `pnpm test`, `pnpm run check:ai-boundary`, `pnpm run check:spec-consistency` and `pnpm run check:i18n`. The main build runs the renderer and Cargo checks. Use `pnpm run build:web:release` for hosted Web and `pnpm exec nimi-app check --storefront --production` for the store listing.
 
-- **Growth & Measurement Tracking**: Record height, weight, head circumference, and physical metrics, and view trends against reference curves for supported ages and measurements (including WHO LMS standards). Percentiles indicate statistical reference positions, not health scores or medical diagnoses.
-- **Family Field Notes & Milestones**: Capture daily anecdotes, breakthrough words, emotional shifts, and artwork. Organize observations across developmental stages from infancy through adolescence.
-- **Thoughtful Parenting Advisor**: Have meaningful conversations with an AI parenting companion. Explore developmentally appropriate routines, communication tips, and empathetic encouragement without judgment or comparative ranking.
-- **Lifelong Chronicle**: Revisit milestone timelines, search past memories, and export family growth summaries.
+## Local files
 
-### The Safety & Privacy Boundary
-- **100% Local Storage**: Structured records are stored in local SQLite (`rusqlite`), while photos and other media live in local media directories.
-- **User-Selected AI Routing**: ParentOS has no cloud sync or remote backup. You can choose Local or Cloud routes independently for text generation and audio transcription. Local inference stays entirely on your device, whereas Cloud inference sends only the input needed for that specific request through Nimi Runtime to your selected provider.
-- **Non-Diagnostic Principle**: AI suggestions offer general developmental context and parenting support; they never synthesize medical diagnoses or prescribe treatment plans.
+Keep the app’s local data directory when moving a family archive. The desktop paths are `~/Library/Application Support/Nimi/ParentOS/` on macOS and `%APPDATA%/Nimi/ParentOS/` on Windows.
 
----
-
-## Technical Architecture
-
-| Layer | Technology | Role |
-| :--- | :--- | :--- |
-| **Desktop Shell** | Electron + Rust Data Sidecar | Native system lifecycle and fast, secure SQLite storage |
-| **Frontend UI** | React 19 + Vite + Tailwind CSS | Fluid, accessible user interface built on `@nimiplatform/kit` |
-| **Local Database** | Embedded SQLite (`rusqlite`) | Structured data, growth curves, and observation logs |
-| **AI Routing** | Nimi Runtime (`text.generate`, `audio.transcribe`) | Ready local models or user-configured cloud connectors |
-
----
-
-## Getting Started & Development
-
-### Prerequisites
-- Node.js ≥ 24, pnpm ≥ 10
-- Stable Rust & Cargo (for the SQLite sidecar)
-- Nimi Desktop running locally
-
-### Running in Development
-
-Start a compatible Nimi Runtime and Home before launching the Electron App. To continue with an existing development profile, run `pnpm dev -- --list-registrations` and then `pnpm dev -- --resume <selector>` with the selector Home returned.
-
-```bash
-# Install dependencies
-pnpm install --frozen-lockfile
-
-# Start in Desktop-supervised Electron shell
-pnpm dev
-```
-
-### Build & Verification
-```bash
-# Typecheck, bundle, and cargo check
-pnpm build
-
-# Run unit tests
-pnpm test
-
-# Verify specification consistency and governance rules
-pnpm check:spec-consistency
-pnpm check:ai-boundary
-```
-
----
-
-## Data Storage Locations
-
-- **macOS**: `~/Library/Application Support/Nimi/ParentOS/`
-- **Windows**: `%APPDATA%/Nimi/ParentOS/`
-
-ParentOS uses its own local data directory. Before uninstalling or changing devices, create a local backup and keep it somewhere safe.
-
----
-
-## Earlier release verification
-
-- **Verified Publisher Release**: [v0.1.9](https://github.com/nimiplatform/nimiapp-parentos/releases/tag/v0.1.9)
-- **Registry Admission**: [#83](https://github.com/nimiplatform/nimi-app-registry/pull/83) (macOS arm64 and Windows x64)
-- **Recorded Toolchain Combination**: SDK 0.21.0, Kit/native 0.19.3, App Tools 0.12.1, Nimi Coding 0.6.5
-- **Previously Recorded Platform Checks**: macOS arm64 Catalog install, synthetic child profile creation, local-model developmental advisor turn, SQLite persistence, and cold start recovery verified against Nimi Home. (Windows GUI execution marked as `NOT-VERIFIED`).
-
-**Local chrome teardown patch — 2026-10-26.** At the time, a workspace override selected the unpublished Kit 0.21.1 archive at `.nimi/local/platform-icons/nimiplatform-kit-0.21.1-chrome.tgz`. It backported fix `6b3ef1116` onto Kit 0.21.0 so repeated window cleanup could safely handle a destroyed BrowserWindow. That checkout required the local archive and retained SDK 0.21, the public chrome declarations and native carrier versions. App-specific business journeys and Windows interaction with that patch were not verified.
+Earlier release links  [v0.1.9](https://github.com/nimiplatform/nimiapp-parentos/releases/tag/v0.1.9) · [#83](https://github.com/nimiplatform/nimi-app-registry/pull/83)

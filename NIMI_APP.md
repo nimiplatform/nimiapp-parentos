@@ -1,6 +1,6 @@
 # ParentOS User Guide
 
-Welcome to ParentOS! ParentOS is a local-first child growth companion for families, bringing physical measurements, age-based stage reminders, everyday observations, and structured growth reports together into a long-term record owned by your household.
+Record a measurement, a first word or a moment you want to remember. ParentOS brings those entries together in a timeline for each child, with reference curves, reminders and reports.
 
 ParentOS is available in both **Desktop (Windows x64 / macOS arm64)** and **Hosted Web** editions. The Desktop app installs and runs under Nimi Home directly on your computer. The Web edition signs in with your official Nimi account and connects directly to your bound primary PC Runtime so you can view and record entries from a browser without installing Runtime on the secondary device.
 
