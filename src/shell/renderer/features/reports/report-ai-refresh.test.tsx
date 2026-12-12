@@ -73,6 +73,12 @@ function narrativeContent() {
   };
 }
 
+const shell = vi.hoisted(() => ({
+  scope: { signal: new AbortController().signal },
+  openCenter: vi.fn(),
+}));
+vi.mock('@nimiplatform/app-shell', () => ({ getNimiShell: () => shell }));
+
 describe('report AI refresh', () => {
   let firstCycle: ReturnType<typeof getRollingReportPeriod>;
 
@@ -135,8 +141,9 @@ describe('report AI refresh', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByText('AI 未连接')).toBeTruthy());
-    fireEvent.click(screen.getByRole('link', { name: '查看可用功能' }));
-    await waitFor(() => expect(screen.getByTestId('navigation-probe').textContent).toContain('/settings/ai'));
+    fireEvent.click(screen.getByRole('button', { name: '选择文字模型' }));
+    expect(shell.openCenter).toHaveBeenLastCalledWith({ section: 'models', slotId: 'main' });
+    expect(screen.getByTestId('navigation-probe').textContent).not.toContain('/settings/ai');
     expect(screen.queryByRole('button', { name: '用 AI 重写本期报告' })).toBeNull();
     expect(updateGrowthReportContentMock).not.toHaveBeenCalled();
   });

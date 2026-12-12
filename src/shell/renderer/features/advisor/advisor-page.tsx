@@ -12,6 +12,8 @@ import {
 } from '../../bridge/sqlite-bridge.js';
 import type { AiMessageRow, ConversationRow } from '../../bridge/sqlite-bridge.js';
 import { isoNow, ulid } from '../../bridge/ulid.js';
+import { useParentOSScope } from '../../infra/parentos-nimi-client.js';
+import { useSlotAvailability } from '../settings/use-ai-slot.js';
 import {
   hasParentosAIConfigCapability,
   PARENTOS_TEXT_CAPABILITY_CONTRACT,
@@ -152,6 +154,10 @@ function toAdvisorChildContext(child: ChildProfile, atIso: string): AdvisorChild
   };
 }
 
+function hasAdvisorModel() {
+  return hasParentosAIConfigCapability(PARENTOS_TEXT_CAPABILITY_CONTRACT);
+}
+
 export default function AdvisorPage() {
   const { activeChildId, children } = useAppStore();
   const child = children.find((item) => item.childId === activeChildId);
@@ -165,7 +171,8 @@ export default function AdvisorPage() {
   const [stoppedConversationId, setStoppedConversationId] = useState<string | null>(null);
   const [turn, setTurn] = useState<TurnView | null>(null);
   const [turnFailure, setTurnFailure] = useState<TurnFailureView | null>(null);
-  const [runtimeAvailable, setRuntimeAvailable] = useState<boolean | null>(null);
+  const scope = useParentOSScope();
+  const runtimeAvailable = useSlotAvailability('main', hasAdvisorModel);
   const [recordRoute, setRecordRoute] = useState<ParentOSDestination | null>(null);
   const [pendingJournalContext, setPendingJournalContext] = useState<JournalEntryAdvisorContext | null>(null);
   const [suggestions, setSuggestions] = useState<AdvisorSuggestion[]>([]);
@@ -397,9 +404,11 @@ export default function AdvisorPage() {
   }, []);
 
   useEffect(() => {
-    const stopWatching = window.parentOSHost?.onSessionInvalidated(() => cancelActiveTurn());
-    return () => { stopWatching?.(); };
-  }, [cancelActiveTurn]);
+    if (!scope) return;
+    const cancel = () => cancelActiveTurn();
+    scope.signal.addEventListener('abort', cancel, { once: true });
+    return () => scope.signal.removeEventListener('abort', cancel);
+  }, [scope, cancelActiveTurn]);
 
   useEffect(() => {
     if (!activeConvId) return;
@@ -409,13 +418,6 @@ export default function AdvisorPage() {
       .catch(catchLog('advisor', 'action:load-ai-messages-failed'));
     return () => { active = false; };
   }, [activeConvId]);
-
-  useEffect(() => {
-    async function checkRuntime() {
-      setRuntimeAvailable(await hasParentosAIConfigCapability(PARENTOS_TEXT_CAPABILITY_CONTRACT));
-    }
-    void checkRuntime();
-  }, []);
 
   // Consume the App action before starting work. History contains references only.
   useEffect(() => {

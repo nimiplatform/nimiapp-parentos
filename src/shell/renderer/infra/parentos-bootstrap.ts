@@ -11,12 +11,6 @@ import { mapChildRow } from '../bridge/mappers.js';
 import { loadAndApplyPersistedAppLanguage } from '../i18n/app-language.js';
 import { REMINDER_RULES } from '../knowledge-base/index.js';
 import { describeError, logRendererEvent } from './telemetry/renderer-log.js';
-import {
-  createParentOSNimiClient,
-  isParentOSWebMode,
-  setParentOSNimiClient,
-} from './parentos-nimi-client.js';
-
 // ParentOS owns its SQLite, media, settings, and product commands. The native
 // host binds those surfaces to fixed OS app-data roots and the exact renderer;
 // Nimi App Access posture never participates in local hydration.
@@ -74,11 +68,6 @@ async function doRunParentOSBootstrap(generation: number): Promise<void> {
   store.setBootstrapError(null);
   store.setBootstrapFailure(null);
   store.clearLocalData();
-  // Nimi access is established independently from app-owned data hydration:
-  // client creation is side-effect free and never blocks local bootstrap.
-  if (!isParentOSWebMode()) {
-    setParentOSNimiClient(createParentOSNimiClient());
-  }
 
   try {
     await loadLocalData(generation);

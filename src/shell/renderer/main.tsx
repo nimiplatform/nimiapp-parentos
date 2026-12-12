@@ -11,7 +11,14 @@ import './styles.css';
 installParentosGlobalErrorLogging();
 installParentosTauriRuntimeHook();
 
+declare global {
+  interface Window {
+    readonly parentOSHost?: { onSessionInvalidated(listener: () => void): () => void };
+  }
+}
+
 const desktopSession = createDesktopNimiAppSession();
+const stopWatching = window.parentOSHost?.onSessionInvalidated(() => desktopSession.disconnectRuntime());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -25,5 +32,8 @@ createRoot(document.getElementById('root')!).render(
 
 void desktopSession.start();
 if (import.meta.hot) {
-  import.meta.hot.dispose(() => desktopSession.dispose());
+  import.meta.hot.dispose(() => {
+    stopWatching?.();
+    desktopSession.dispose();
+  });
 }

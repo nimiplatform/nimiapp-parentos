@@ -672,40 +672,10 @@
       "backToSettings": "Back to Settings",
       "title": "AI features and data use",
       "subtitle": "See which features are available and where each request is processed.",
-      "refreshRuntime": "Refresh status"
-    },
-    "posture": {
-      "checking": "Checking…",
-      "ready": "Connected",
-      "unavailable": "Unavailable",
-      "actionRequired": "Action required",
-      "bridgeAbsent": "Not running inside the Nimi desktop environment"
-    },
-    "access": {
-      "title": "Nimi Access",
-      "description": "You can still review saved records on this device while disconnected.",
-      "technicalDetails": "Technical details",
-      "recovery": {
-        "title": "Nimi connection is not ready",
-        "bridgeAbsent": "Open ParentOS from Nimi Home.",
-        "actionRequired": "Review the access request in Nimi Home, then retry.",
-        "unavailable": "Cannot connect to Nimi right now. Make sure Nimi is running, then retry. If it still fails, reopen ParentOS from Nimi.",
-        "untrustedTitle": "Nimi Runtime verification failed",
-        "untrusted": "Nimi Runtime identity verification failed, so model settings cannot be read or saved. Reopen ParentOS from Nimi first; if it still fails, restart Nimi and retry. You do not need to clear your model settings.",
-        "account": "Check your account status in Nimi, then reopen ParentOS and retry the connection.",
-        "session": "This App connection is no longer valid. Reopen ParentOS from Nimi, then check the connection and model status.",
-        "retry": "Retry connection",
-        "untrustedTechnical": "Development: check that the App SDK, Kit and Nimi native carrier are matching builds. An interface mismatch can also cause this verification error; changing models or restarting alone will not fix it."
-      }
-    },
-    "declared": {
-      "title": "AI models",
-      "description": "Use the Nimi button at the edge of the window to choose models for writing and transcription. A cloud model receives the text or recording needed for that request.",
-      "loadFailed": "AI configuration could not be read",
-      "loadFailedGuidance": "Refresh model settings to check which features are available.",
-      "configuredCount": "{{count}} saved configurations",
-      "stale": "The previous status is out of date.",
-      "retry": "Reload configuration"
+      "refreshRuntime": "Refresh status",
+      "text": "Choose writing model",
+      "speech": "Choose transcription model",
+      "privacy": "Local models process each request on your PC. If you choose a cloud model, the text or audio needed for that request goes to your chosen service. Family records stay on your PC."
     },
     "features": {
       "title": "Feature Availability",
@@ -1141,7 +1111,6 @@
       "summary": "Round {{round}} · {{start}} to {{end}}",
       "unsynced": "Reminders haven't finished syncing with Nimi. Please try again.",
       "retryNow": "Retry now",
-      "sessionChanged": "The Nimi session changed and sharing stopped. ParentOS remains usable locally. Stop and start ParentOS in Nimi Home to resume syncing.",
       "reopen": "Reopen",
       "focusUnavailable": "This reminder is no longer available."
     }
@@ -1664,9 +1633,9 @@
     "runtimeGate": {
       "title": "Turn on the growth advisor for {{childName}}",
       "description": "The advisor uses the profile and relevant records to help with questions about your child’s daily life.",
-      "hint": "Choose a writing model using the Nimi button on the side.",
-      "message": "To ask the advisor, use the Nimi button on the side to choose a writing model.",
-      "action": "See which features are available"
+      "hint": "Choose a model to start asking questions.",
+      "message": "Choose a writing model to continue your conversation.",
+      "action": "Choose writing model"
     },
     "journalContext": {
       "title": "What would you like to discuss about this journal entry?",
@@ -4937,8 +4906,8 @@
       "hostAbsent": "Open ParentOS from Apps in Nimi Desktop to view AI analysis.",
       "runtimeFailed": "The summary couldn’t be generated. Try again or check your model with the Nimi button on the side."
     },
-    "configureAI": "See which features are available",
-    "openAISettings": "AI features and data use",
+    "configureAI": "Choose writing model",
+    "openAISettings": "Check writing model",
     "retry": "Retry",
     "safeFallback": "Data has been recorded. Update it regularly to get a more accurate analysis.",
     "truncatedSuffix": " (The response may be incomplete. Click Update in the top right to regenerate.)",
@@ -5244,7 +5213,7 @@
         "sourceLocal": "Local",
         "offlineTitle": "AI not connected",
         "offlineBody": "Your report lists the facts in your local records. To turn them into a narrative, choose a writing model with the Nimi button on the side.",
-        "connectAction": "See which features are available",
+        "connectAction": "Choose writing model",
         "readyTitle": "AI connected",
         "readyBody": "AI is connected. New reports will be written by AI from your local records.",
         "pendingBody": "{{count}} reports were generated before AI was connected and currently only list local facts. AI can rewrite them into growth narratives using the local records from each period, without changing your original records.",

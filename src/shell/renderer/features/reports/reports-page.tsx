@@ -1,5 +1,6 @@
 import './reports-workspace.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSlotAvailability } from '../settings/use-ai-slot.js';
+import { useEffect, useRef, useState } from 'react';
 import { useParentOSPageWorkAllowed } from '../../app-shell/app-navigation.js';
 import { Button, DatePicker, NimiText, nimiToast, SelectField, Surface } from '@nimiplatform/kit/ui';
 import { ChevronDown } from 'lucide-react';
@@ -153,33 +154,14 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
   const [autoGenerationState, setAutoGenerationState] = useState<AutoGenerationState>('idle');
   const [reportLoadState, setReportLoadState] = useState<ReportLoadState>('loading');
   const [reloadKey, setReloadKey] = useState(0);
-  const [aiState, setAiState] = useState<ReportAiState>('checking');
+  const available = useSlotAvailability('main', hasReportTextRuntime);
+  const aiState: ReportAiState = available === null ? 'checking' : available ? 'ready' : 'unavailable';
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [refreshingIds, setRefreshingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const batchStopRef = useRef(false);
   const viewerRef = useRef<HTMLDivElement>(null);
 
-  // AI can be connected from settings while this route stays mounted, so the
-  // runtime check re-runs whenever the window regains focus.
-  const checkAiRuntime = useCallback(() => {
-    void hasReportTextRuntime()
-      .then((ready) => setAiState(ready ? 'ready' : 'unavailable'))
-      .catch((error) => {
-        catchLog('reports', 'action:check-report-runtime-failed', 'warn')(error);
-        setAiState('unavailable');
-      });
-  }, []);
-  useEffect(() => {
-    checkAiRuntime();
-    const onVisible = () => { if (document.visibilityState === 'visible') checkAiRuntime(); };
-    window.addEventListener('focus', checkAiRuntime);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.removeEventListener('focus', checkAiRuntime);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [checkAiRuntime]);
   useEffect(() => () => { batchStopRef.current = true; }, [child?.childId]);
 
   useEffect(() => { const d = computePresetDates('this-quarter'); setPeriodStart(d.start); setPeriodEnd(d.end); }, []);
@@ -267,7 +249,6 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
       setRefreshError(i18nText('Reports.page.ai.refreshFailed', {
         message: error instanceof Error ? error.message : String(error),
       }));
-      checkAiRuntime();
       return false;
     } finally {
       markRefreshing(report.reportId, false);
@@ -325,7 +306,6 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
       const now = isoNow();
       const reportType = deriveReportType(periodPreset);
       const runtimeAvailable = await hasReportTextRuntime();
-      setAiState(runtimeAvailable ? 'ready' : 'unavailable');
       const data = await loadReportDomainData(activeChild.childId);
       let report: ReturnType<typeof buildStructuredGrowthReport> | Awaited<ReturnType<typeof generateNarrativeReportForPeriod>> | null = null;
 

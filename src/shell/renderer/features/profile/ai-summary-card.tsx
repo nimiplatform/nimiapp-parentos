@@ -8,7 +8,8 @@ import { Button, Surface } from '@nimiplatform/kit/ui';
  * (AI settings for configuration problems, retry for transient failures).
  */
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
-import { DestinationLink, useParentOSPageWorkAllowed } from '../../app-shell/app-navigation.js';
+import { openParentosModel } from '../settings/use-ai-slot.js';
+import { useParentOSPageWorkAllowed } from '../../app-shell/app-navigation.js';
 import { ArrowRight, RotateCw } from 'lucide-react';
 import { getAppSetting, setAppSetting } from '../../bridge/sqlite-bridge.js';
 import { isoNow } from '../../bridge/ulid.js';
@@ -147,13 +148,14 @@ function AISummaryUnavailableActions({
   if (reason === 'not-configured') {
     return (
       <Button
-        asChild
+        type="button"
+        onClick={() => openParentosModel('main')}
         tone="primary"
         size="sm"
         className="rounded-full"
         trailingIcon={<ArrowRight size={14} aria-hidden="true" />}
       >
-        <DestinationLink destination={{ id: '/settings/ai' }}>{i18nText('AISummary.configureAI')}</DestinationLink>
+        {i18nText('AISummary.configureAI')}
       </Button>
     );
   }
@@ -169,8 +171,8 @@ function AISummaryUnavailableActions({
         {i18nText('AISummary.retry')}
       </Button>
       {reason === 'host-absent' ? null : (
-        <Button asChild tone="ghost" size="sm" className="rounded-full">
-          <DestinationLink destination={{ id: '/settings/ai' }}>{i18nText('AISummary.openAISettings')}</DestinationLink>
+        <Button type="button" tone="ghost" size="sm" className="rounded-full" onClick={() => openParentosModel('main')}>
+          {i18nText('AISummary.openAISettings')}
         </Button>
       )}
     </>

@@ -11,25 +11,12 @@ import { App } from './App.js';
 import { bindParentOSShellCommandExecutor } from './bridge/shell-command.js';
 import { createParentOSWebStorageController } from './bridge/web-storage-backend.js';
 import { resetParentOSBootstrapState } from './infra/parentos-bootstrap.js';
-import {
-  bindParentOSWebShell,
-  setParentOSWebMode,
-} from './infra/parentos-nimi-client.js';
 import { installParentosGlobalErrorLogging } from './infra/telemetry/renderer-log.js';
 import { ParentOSWebView } from './infra/web-workspace.js';
 import './styles.css';
 
 function deriveWebView(snapshot: NimiAppSessionSnapshot): NimiAppWebView | null {
-  if (snapshot.webView) {
-    return snapshot.webView;
-  }
-  if (snapshot.identity.status === 'signed-in' && snapshot.runtime.status === 'connected') {
-    return {
-      viewKey: snapshot.runtime.scope.viewKey,
-      scope: snapshot.runtime.scope,
-    };
-  }
-  return null;
+  return snapshot.identity.status === 'signed-in' && !snapshot.pendingRevocation ? snapshot.webView : null;
 }
 
 function ParentOSWebShellRoot({
@@ -42,23 +29,23 @@ function ParentOSWebShellRoot({
   useEffect(() => {
     const controller = new AbortController();
     let attachedShell: NimiShellElement | null = null;
-    let identityKey: string | undefined;
+    let boundViewKey: string | undefined;
     let boundScope: AbortSignal | undefined;
 
     const syncFromShell = (shell: NimiShellElement) => {
       if (controller.signal.aborted) return;
       const snapshot = shell.snapshot;
-      const nextIdentity = snapshot.identity.status === 'signed-in' ? snapshot.identity.viewKey : undefined;
-      const scope = snapshot.runtime.status === 'connected' ? snapshot.runtime.scope : null;
-      if (identityKey !== nextIdentity) {
+      const view = deriveWebView(snapshot);
+      const scope = view?.scope;
+      if (boundViewKey !== view?.viewKey) {
         resetParentOSBootstrapState();
+        boundViewKey = view?.viewKey;
       }
-      if (identityKey !== nextIdentity || boundScope !== scope?.signal) {
-        identityKey = nextIdentity;
+      if (boundScope !== scope?.signal) {
         boundScope = scope?.signal;
         webStorage.bindScope(scope ? { assets: scope.client.storage.assets, signal: scope.signal } : null);
       }
-      setWebView(deriveWebView(snapshot));
+      setWebView(view);
     };
 
     const onShellEvent = () => {
@@ -71,7 +58,6 @@ function ParentOSWebShellRoot({
       .then((shell) => {
         if (controller.signal.aborted) return;
         attachedShell = shell;
-        bindParentOSWebShell(shell);
         shell.addEventListener('nimi:state-change', onShellEvent);
         shell.addEventListener('nimi:scope-change', onShellEvent);
         shell.addEventListener('nimi:disconnected', onShellEvent);
@@ -91,7 +77,6 @@ function ParentOSWebShellRoot({
         attachedShell.removeEventListener('nimi:revoked', onShellEvent);
         attachedShell = null;
       }
-      bindParentOSWebShell(null);
       webStorage.bindScope(null);
     };
   }, [webStorage]);
@@ -109,7 +94,6 @@ function ParentOSWebShellRoot({
 
 function mountParentOSWeb() {
   installParentosGlobalErrorLogging();
-  setParentOSWebMode(true);
   const webStorage = createParentOSWebStorageController();
   bindParentOSShellCommandExecutor(webStorage.executor);
 
@@ -126,8 +110,6 @@ function mountParentOSWeb() {
     root.unmount();
     webStorage.reset();
     bindParentOSShellCommandExecutor(null);
-    bindParentOSWebShell(null);
-    setParentOSWebMode(false);
     resetParentOSBootstrapState();
   };
 }

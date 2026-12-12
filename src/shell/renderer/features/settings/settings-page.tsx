@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { Surface, SegmentedControl, buttonVariants, cn, nimiToast } from '@nimiplatform/kit/ui';
 import { version } from '../../../../../package.json';
-import { isParentOSWebMode } from '../../infra/parentos-nimi-client.js';
+import { useParentOSWebView } from '../../infra/web-workspace.js';
 import { seedMockData, type SeedProgress } from '../../infra/mock-seed.js';
 import { exportAppData, importAppData } from '../../infra/data-transfer.js';
 import {
@@ -84,6 +84,7 @@ const infoCards = [
 
 // @nimi-authority: rule.parentos.shell.r006
 export default function SettingsPage() {
+  const isWeb = Boolean(useParentOSWebView());
   const { t, i18n } = useTranslation();
   const position = useParentOSPosition();
   const focus = position.id === '/settings' ? position.focus : undefined;
@@ -258,14 +259,14 @@ export default function SettingsPage() {
                     : t('Settings.dataTransfer.title')}
                 </h3>
                 <p className="mt-0.5 whitespace-pre-line text-[13px] leading-snug text-[var(--nimi-text-muted)]">
-                  {isParentOSWebMode()
+                  {isWeb
                     ? t('Settings.dataTransfer.webUnavailable')
                     : transferStatus === 'done' || transferStatus === 'error'
                       ? transferResult
                       : t('Settings.dataTransfer.desc')}
                 </p>
               </div>
-              {!isParentOSWebMode() ? (
+              {!isWeb ? (
                 <div className="ml-auto flex shrink-0 gap-2">
                   <button
                     type="button"

@@ -137,6 +137,12 @@ const transcriptText = () => document.querySelector('.advisor-transcript')?.text
 const assistantInserts = () => bridge.insertAiMessage.mock.calls.filter((call) => call[0].role === 'assistant');
 const userInserts = () => bridge.insertAiMessage.mock.calls.filter((call) => call[0].role === 'user');
 
+const shell = vi.hoisted(() => ({
+  scope: { signal: new AbortController().signal },
+  openCenter: vi.fn(),
+}));
+vi.mock('@nimiplatform/app-shell', () => ({ getNimiShell: () => shell }));
+
 describe('AdvisorPage', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -199,10 +205,27 @@ describe('AdvisorPage', () => {
   it('blocks turns and model calls until a text model is configured', async () => {
     ai.available = false;
     renderAdvisorPage();
-    await waitFor(() => expect(screen.getByRole('link', { name: '查看可用功能' })).toBeTruthy());
-    fireEvent.click(screen.getByRole('link', { name: '查看可用功能' }));
-    await waitFor(() => expect(screen.getByTestId('navigation-probe').textContent).toContain('/settings/ai'));
+    await waitFor(() => expect(screen.getByRole('button', { name: '选择文字模型' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: '选择文字模型' }));
+    expect(shell.openCenter).toHaveBeenLastCalledWith({ section: 'models', slotId: 'main' });
+    expect(screen.getByTestId('navigation-probe').textContent).not.toContain('/settings/ai');
     expect(screen.queryByPlaceholderText('输入问题...')).toBeNull();
+    expect(ai.runParentosTextTurn).not.toHaveBeenCalled();
+  });
+
+  it('retains the unsent question when the text slot is cleared and reconfigured', async () => {
+    renderAdvisorPage();
+    await openNewConversation();
+    fireEvent.change(screen.getByPlaceholderText('输入问题...'), { target: { value: '这周呢？' } });
+    const changed = (slotId: string) => fireEvent(document, new CustomEvent('nimi:slot-change', { detail: { slotId } }));
+    ai.available = false;
+    changed('speech');
+    expect(screen.getByDisplayValue('这周呢？')).toBeTruthy();
+    changed('main');
+    await screen.findByRole('button', { name: '选择文字模型' });
+    ai.available = true;
+    changed('main');
+    expect(await screen.findByDisplayValue('这周呢？')).toBeTruthy();
     expect(ai.runParentosTextTurn).not.toHaveBeenCalled();
   });
 

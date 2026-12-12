@@ -672,40 +672,10 @@
       "backToSettings": "返回设置",
       "title": "AI 功能与数据使用",
       "subtitle": "查看哪些功能可用，以及每项请求在哪里处理。",
-      "refreshRuntime": "刷新状态"
-    },
-    "posture": {
-      "checking": "检测中…",
-      "ready": "已连接",
-      "unavailable": "暂不可用",
-      "actionRequired": "需要操作",
-      "bridgeAbsent": "未在 Nimi 桌面环境中运行"
-    },
-    "access": {
-      "title": "Nimi 访问",
-      "description": "断开连接后，你仍可在本机查看已有记录。",
-      "technicalDetails": "技术详情",
-      "recovery": {
-        "title": "Nimi 连接尚未就绪",
-        "bridgeAbsent": "请从 Nimi Home 打开成长底稿。",
-        "actionRequired": "请在 Nimi Home 确认访问请求，然后重试。",
-        "unavailable": "暂时无法连接 Nimi。请确认 Nimi 正在运行，然后重试连接；若仍失败，请从 Nimi 重新打开成长底稿。",
-        "untrustedTitle": "Nimi 运行时校验未通过",
-        "untrusted": "尚未通过 Nimi 运行时的身份校验，当前无法读取或保存模型设置。请先从 Nimi 重新打开成长底稿；若仍失败，重启 Nimi 后再试。无需清除现有模型配置。",
-        "account": "请在 Nimi 中确认当前账号状态，再重新打开成长底稿。返回后重试连接。",
-        "session": "当前应用连接已失效。请从 Nimi 重新打开成长底稿，再检查连接和模型状态。",
-        "retry": "重试连接",
-        "untrustedTechnical": "开发环境：检查应用的 SDK、Kit 与 Nimi 原生载体是否来自匹配的构建。接口不匹配也会触发此校验错误，单纯更换模型或重启不会修复。"
-      }
-    },
-    "declared": {
-      "title": "AI 模型",
-      "description": "从窗口侧边的 Nimi 按钮分别选择文本生成和语音转写模型。使用云端模型时，完成请求所需的文字或录音会发送给你选择的服务。",
-      "loadFailed": "AI 配置读取失败",
-      "loadFailedGuidance": "请重新读取设置，确认哪些功能可用。",
-      "configuredCount": "已保存 {{count}} 项设置",
-      "stale": "上次读取的结果已过期。",
-      "retry": "重新读取配置"
+      "refreshRuntime": "刷新状态",
+      "text": "选择文字模型",
+      "speech": "选择转写模型",
+      "privacy": "本地模型在这台电脑上处理请求。选择云端模型后，本次需要的文字或录音会发送至你选择的服务。家庭记录仍保存在本地。"
     },
     "features": {
       "title": "功能可用性",
@@ -1141,7 +1111,6 @@
       "summary": "第 {{round}} 次 · {{start}} 至 {{end}}",
       "unsynced": "提醒尚未完全同步到 Nimi，请重试。",
       "retryNow": "立即重试",
-      "sessionChanged": "与 Nimi 的会话已变化，共享同步已停止。你仍可继续使用成长底稿。请在 Nimi Home 停止并重新启动 ParentOS，恢复同步。",
       "reopen": "重新打开",
       "focusUnavailable": "这条提醒已不可用。"
     }
@@ -1664,9 +1633,9 @@
     "runtimeGate": {
       "title": "为{{childName}}开启成长顾问",
       "description": "成长顾问会结合孩子的档案和相关记录，回答日常养育问题。",
-      "hint": "点侧边的 Nimi 按钮选择文字模型，选好后就能提问。",
-      "message": "想向成长顾问提问，请先点侧边的 Nimi 按钮选择文字模型。",
-      "action": "查看可用功能"
+      "hint": "选好模型后就能提问。",
+      "message": "选择文字模型后，就能继续向成长顾问提问。",
+      "action": "选择文字模型"
     },
     "journalContext": {
       "title": "关于这条随记，你想聊什么？",
@@ -4937,8 +4906,8 @@
       "hostAbsent": "请从 Nimi 桌面端的「应用」中打开 ParentOS 后查看智能分析",
       "runtimeFailed": "这次未能生成分析。可以重试，或点侧边的 Nimi 按钮检查文字模型。"
     },
-    "configureAI": "查看可用功能",
-    "openAISettings": "AI 功能与数据使用",
+    "configureAI": "选择文字模型",
+    "openAISettings": "检查文字模型",
     "retry": "重试",
     "safeFallback": "数据已记录，建议定期更新以获取更准确的分析。",
     "truncatedSuffix": "（内容可能不完整，可点击右上角「更新」重新生成）",
@@ -5244,7 +5213,7 @@
         "sourceLocal": "本地整理",
         "offlineTitle": "AI 未连接",
         "offlineBody": "这份报告列出了本地记录的内容。想把它写成成长故事，可以点侧边的 Nimi 按钮选择文字模型。",
-        "connectAction": "查看可用功能",
+        "connectAction": "选择文字模型",
         "readyTitle": "AI 已连接",
         "readyBody": "AI 已连接，新的报告会由 AI 基于本地记录撰写。",
         "pendingBody": "有 {{count}} 份报告是在连接 AI 前生成的，目前仅包含本地事实清单。你可以基于同一时段的本地记录用 AI 重写，原始记录不会改变。",

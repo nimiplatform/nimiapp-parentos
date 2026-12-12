@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { TestNavigation, NavigationProbe } from '../../testing/navigation.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AISummaryCard } from './ai-summary-card.js';
@@ -35,18 +35,25 @@ function renderCard() {
   );
 }
 
+const shell = vi.hoisted(() => ({
+  scope: { signal: new AbortController().signal },
+  openCenter: vi.fn(),
+}));
+vi.mock('@nimiplatform/app-shell', () => ({ getNimiShell: () => shell }));
+
 describe('AISummaryCard unavailable guidance (PO-PROF-016)', () => {
   beforeEach(() => {
     textGenerateMock.mockReset();
   });
 
-  it('points to model selection and links to availability when the text model is missing', async () => {
+  it('opens model selection in place when the text model is missing', async () => {
     failWith('parentos-ai-capability-not-configured');
     renderCard();
 
     expect(await screen.findByText('要生成分析，请点侧边的 Nimi 按钮选择文字模型。')).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: '查看可用功能' }));
-    await waitFor(() => expect(screen.getByTestId('navigation-probe').textContent).toContain('/settings/ai'));
+    fireEvent.click(screen.getByRole('button', { name: '选择文字模型' }));
+    expect(shell.openCenter).toHaveBeenLastCalledWith({ section: 'models', slotId: 'main' });
+    expect(screen.getByTestId('navigation-probe').textContent).not.toContain('/settings/ai');
     expect(screen.queryByRole('button', { name: '重试' })).toBeNull();
     expect(screen.queryByRole('button', { name: '重新生成' })).toBeNull();
   });
@@ -60,14 +67,15 @@ describe('AISummaryCard unavailable guidance (PO-PROF-016)', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('keeps retry next to the availability link on other runtime failures', async () => {
+  it('keeps retry next to the model action on other runtime failures', async () => {
     failWith('runtime-service-unavailable');
     renderCard();
 
     const retry = await screen.findByRole('button', { name: '重试' });
     expect(screen.getByText('这次未能生成分析。可以重试，或点侧边的 Nimi 按钮检查文字模型。')).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'AI 功能与数据使用' }));
-    await waitFor(() => expect(screen.getByTestId('navigation-probe').textContent).toContain('/settings/ai'));
+    fireEvent.click(screen.getByRole('button', { name: '检查文字模型' }));
+    expect(shell.openCenter).toHaveBeenLastCalledWith({ section: 'models', slotId: 'main' });
+    expect(screen.getByTestId('navigation-probe').textContent).not.toContain('/settings/ai');
 
     textGenerateMock.mockResolvedValue({ ok: true, text: '观察到身高稳步增长。', finishReason: 'stop', traceId: 'trace-1' });
     fireEvent.click(retry);

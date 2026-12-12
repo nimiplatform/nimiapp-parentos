@@ -66,7 +66,7 @@ describe('ParentOS portable AIConfig projection', () => {
 
   it('reports unavailable when the shell bridge is absent', async () => {
     hasParentOSNimiClientMock.mockReturnValue(false);
-    await expect(readParentosAIConfig()).resolves.toEqual({
+    await expect(readParentosAIConfig('main')).resolves.toEqual({
       state: 'unavailable',
       reasonCode: 'nimi-shell-runtime-bridge-unavailable',
     });
@@ -83,7 +83,8 @@ describe('ParentOS portable AIConfig projection', () => {
     const client = clientWithAIConfig({ get, overwrite });
     getParentOSNimiClientMock.mockReturnValue(client);
 
-    await expect(readParentosAIConfig()).resolves.toEqual({ state: 'ready', snapshot: projected });
+    await expect(readParentosAIConfig('main')).resolves.toEqual({ state: 'ready', snapshot: projected });
+    expect(get).toHaveBeenCalledWith({ slotId: 'main' });
     expect(overwrite).not.toHaveBeenCalled();
   });
 
@@ -91,7 +92,7 @@ describe('ParentOS portable AIConfig projection', () => {
     const get = vi.fn().mockResolvedValue(snapshot(null));
     getParentOSNimiClientMock.mockReturnValue(clientWithAIConfig({ get }));
 
-    await expect(readParentosAIConfig()).resolves.toEqual({
+    await expect(readParentosAIConfig('main')).resolves.toEqual({
       state: 'not-configured',
       reasonCode: 'ai-config-not-found',
       snapshot: snapshot(null),
@@ -161,7 +162,7 @@ describe('ParentOS portable AIConfig projection', () => {
     const get = vi.fn().mockRejectedValue(Object.assign(new Error('denied'), { reasonCode: 'local-app-access-denied' }));
     getParentOSNimiClientMock.mockReturnValue(clientWithAIConfig({ get }));
 
-    await expect(readParentosAIConfig()).resolves.toEqual({
+    await expect(readParentosAIConfig('main')).resolves.toEqual({
       state: 'unavailable',
       reasonCode: 'local-app-access-denied',
     });

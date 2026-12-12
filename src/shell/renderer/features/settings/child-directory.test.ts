@@ -8,9 +8,8 @@ function harness() {
   const report = vi.fn();
   let children: readonly DirectoryChild[] = [{ childId: 'a', displayName: 'A' }, { childId: 'b', displayName: 'B' }];
   const readChildren = vi.fn(async () => children);
-  const status = vi.fn().mockResolvedValue({ sessionBound: true });
-  const publisher = createChildDirectoryPublisher({ client: { activity: { list, put }, auth: { status } } as never, readChildren, title: () => 'Children', report, reconcileReminders });
-  return { list, put, report, status, readChildren, publisher, reconcileReminders, setChildren: (next: typeof children) => { children = next; } };
+  const publisher = createChildDirectoryPublisher({ client: { activity: { list, put } } as never, readChildren, title: () => 'Children', report, reconcileReminders });
+  return { list, put, report, readChildren, publisher, reconcileReminders, setChildren: (next: typeof children) => { children = next; } };
 }
 
 describe('full directory publication', () => {
@@ -66,11 +65,11 @@ describe('full directory publication', () => {
     await next;
     expect(h.put).toHaveBeenCalledTimes(1);
   });
-  it('establishes a real Host session before publishing and refuses an unbound session', async () => {
+  it('does not publish when the scoped activity read loses access', async () => {
     const h = harness();
-    h.status.mockResolvedValueOnce({ sessionBound: false, reasonCode: 'runtime-unavailable' });
+    h.list.mockRejectedValueOnce(new Error('runtime-disconnected'));
     await h.publisher.sync();
-    expect(h.list).not.toHaveBeenCalled();
+    expect(h.list).toHaveBeenCalledTimes(1);
     expect(h.put).not.toHaveBeenCalled();
     expect(h.report).toHaveBeenLastCalledWith('failed');
     await h.publisher.sync();

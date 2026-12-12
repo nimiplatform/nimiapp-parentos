@@ -1,4 +1,4 @@
-import { DestinationLink } from '../../app-shell/app-navigation.js';
+import { openParentosModel } from '../settings/use-ai-slot.js';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@nimiplatform/kit/ui';
 import { ParentosAiMascotStatic } from '../profile/parentos-ai-mascot-button.js';
@@ -8,11 +8,9 @@ import { i18nText } from '../../i18n/index.js';
 // @nimi-authority: rule.parentos.advs.r003
 function AdvisorRuntimeGateAction({ size }: { size: 'sm' | 'lg' }) {
   return (
-    <Button asChild tone="primary" size={size} className="rounded-full">
-      <DestinationLink destination={{ id: '/settings/ai' }}>
-        {i18nText('Advisor.runtimeGate.action')}
-        <ArrowRight size={size === 'lg' ? 16 : 14} aria-hidden="true" />
-      </DestinationLink>
+    <Button type="button" tone="primary" size={size} className="rounded-full" onClick={() => openParentosModel('main')}>
+      {i18nText('Advisor.runtimeGate.action')}
+      <ArrowRight size={size === 'lg' ? 16 : 14} aria-hidden="true" />
     </Button>
   );
 }

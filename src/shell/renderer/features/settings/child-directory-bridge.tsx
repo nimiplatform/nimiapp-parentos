@@ -2,11 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button, nimiToast } from '@nimiplatform/kit/ui';
 import { useAppStore } from '../../app-shell/app-store.js';
 import { getChildren } from '../../bridge/sqlite-bridge.js';
-import {
-  getParentOSNimiClient,
-  hasParentOSNimiClient,
-  subscribeParentOSSessionInvalidated,
-} from '../../infra/parentos-nimi-client.js';
+import { useParentOSScope } from '../../infra/parentos-nimi-client.js';
 import { i18nText } from '../../i18n/index.js';
 import { createChildDirectoryPublisher } from './child-directory.js';
 import { reconcileRemovedChildReminders } from '../reminders/reminder-activity.js';
@@ -20,13 +16,14 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 export function requestChildDirectorySync() { return publisher?.sync(); }
 
 export function ChildDirectoryBridge() {
+  const scope = useParentOSScope();
   const children = useAppStore(state => state.children);
   const familyId = useAppStore(state => state.familyId);
   const current = useSyncExternalStore(subscribe, () => status);
   useEffect(() => {
-    if (!hasParentOSNimiClient()) { report('disconnected'); return; }
+    if (!scope || scope.signal.aborted) { report('disconnected'); return; }
     const instance = createChildDirectoryPublisher({
-      client: getParentOSNimiClient(),
+      client: scope.client,
       readChildren: async () => {
         const id = useAppStore.getState().familyId;
         if (!id) return [];
@@ -39,14 +36,14 @@ export function ChildDirectoryBridge() {
       reconcileReminders: reconcileRemovedChildReminders,
     });
     publisher = instance;
-    const unsubscribe = subscribeParentOSSessionInvalidated(() => {
+    const stop = () => {
       instance.stop();
-      publisher = null;
-      report('disconnected');
-    });
-    return () => { unsubscribe(); instance.stop(); if (publisher === instance) publisher = null; };
-  }, []);
-  useEffect(() => { void requestChildDirectorySync(); }, [children, familyId]);
+      if (publisher === instance) publisher = null;
+    };
+    scope.signal.addEventListener('abort', stop, { once: true });
+    return () => { scope.signal.removeEventListener('abort', stop); stop(); };
+  }, [scope]);
+  useEffect(() => { void requestChildDirectorySync(); }, [children, familyId, scope]);
   useEffect(() => {
     if (current !== 'failed') return;
     const id = nimiToast.warning(i18nText('ChildDirectory.failed'), {

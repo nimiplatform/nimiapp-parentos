@@ -7,12 +7,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { i18n } from '../../i18n/index.js';
 import AiSettingsPage from './ai-settings-page.js';
 
-const probeParentosNimiAccessMock = vi.fn();
-const readParentosAIConfigMock = vi.fn();
-vi.mock('../../infra/runtime-status.js', () => ({
-  probeParentosNimiAccess: () => probeParentosNimiAccessMock(),
+const openCenter = vi.hoisted(() => vi.fn());
+vi.mock('@nimiplatform/app-shell', () => ({
+  getNimiShell: () => ({ scope: {}, openCenter }),
 }));
-
+const readParentosAIConfigMock = vi.fn();
 vi.mock('./parentos-ai-config.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./parentos-ai-config.js')>()),
   readParentosAIConfig: (slotId?: string) => readParentosAIConfigMock(slotId),
@@ -133,12 +132,7 @@ const NOT_CONFIGURED = {
 describe('AiSettingsPage', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('zh');
-    probeParentosNimiAccessMock.mockReset().mockResolvedValue({
-      state: 'ready',
-      reasonCode: 'session-bound',
-      actionHint: 'continue_local_app_session',
-      retryable: true,
-    });
+    openCenter.mockClear();
     readParentosAIConfigMock.mockReset().mockImplementation(async (slotId?: string) => (
       slotId === 'speech' ? NOT_CONFIGURED : { state: 'ready', snapshot: DECLARED_SNAPSHOT }
     ));
@@ -156,8 +150,14 @@ describe('AiSettingsPage', () => {
 
   it('shows feature readiness and points to the single Nimi control at the window edge', async () => {
     const { container } = renderPage();
-    await screen.findByText('已保存 1 项设置');
-    expect(container.textContent).toContain('窗口侧边');
+    await screen.findByText('成长顾问');
+    expect(container.textContent).toContain('云端');
+    fireEvent.click(screen.getByRole('button', { name: '选择文字模型' }));
+    fireEvent.click(screen.getByRole('button', { name: '选择转写模型' }));
+    expect(openCenter.mock.calls).toEqual([
+      [{ section: 'models', slotId: 'main' }],
+      [{ section: 'models', slotId: 'speech' }],
+    ]);
     expect(container.querySelector('nimi-model-pill, nimi-status-pill')).toBeNull();
   });
 
@@ -255,44 +255,12 @@ describe('AiSettingsPage', () => {
     expect(externalAdvisor.parentElement?.textContent).toContain('本地服务');
   });
 
-  it('keeps machine codes inside the collapsed technical details when unavailable', async () => {
-    probeParentosNimiAccessMock.mockResolvedValue({
-      state: 'unavailable',
-      reasonCode: 'runtime-service-unavailable',
-      actionHint: 'retry_or_restart_nimi_runtime',
-      retryable: true,
-    });
-    readParentosAIConfigMock.mockResolvedValue({ state: 'unavailable', reasonCode: 'runtime-service-unavailable' });
-
+  it('keeps local feature descriptions visible without duplicating the shell access gate', async () => {
+    readParentosAIConfigMock.mockResolvedValue({ state: 'unavailable', reasonCode: 'nimi-shell-runtime-bridge-unavailable' });
     const { container } = renderPage();
-
-    await waitFor(() => {
-      expect(container.textContent).toContain('Nimi 连接尚未就绪');
-      expect(container.textContent).toContain('请确认 Nimi 正在运行');
-      expect(container.textContent).toContain('连接未就绪，待确认');
-    });
-    const details = container.querySelector('details');
-    expect(details).toBeTruthy();
-    expect(details?.textContent).toContain('runtime-service-unavailable');
-    expect(screen.getByRole('button', { name: '重试连接' })).toBeTruthy();
-  });
-
-  it('directs a trust failure to connection repair without asking to change models', async () => {
-    probeParentosNimiAccessMock.mockResolvedValue({
-      state: 'unavailable', reasonCode: 'runtime-service-untrusted',
-      actionHint: 'restart_fixed_runtime_service', retryable: false,
-    });
-    readParentosAIConfigMock.mockResolvedValue({ state: 'unavailable', reasonCode: 'runtime-service-untrusted' });
-    const { container } = renderPage();
-    await screen.findByText('Nimi 运行时校验未通过');
-    expect(container.textContent).toContain('无需清除现有模型配置');
-    expect(screen.queryByText('已保存 1 项设置')).toBeNull();
-
-    probeParentosNimiAccessMock.mockResolvedValue({ state: 'ready', reasonCode: 'session-bound', actionHint: '', retryable: false });
-    readParentosAIConfigMock.mockResolvedValue(NOT_CONFIGURED);
-    fireEvent.click(screen.getByRole('button', { name: '重试连接' }));
-    await waitFor(() => expect(container.textContent).toContain('尚未选择模型'));
-    expect(screen.queryByText('Nimi 运行时校验未通过')).toBeNull();
+    await waitFor(() => expect(container.textContent).toContain('连接未就绪，待确认'));
+    expect(screen.queryByRole('button', { name: '重试连接' })).toBeNull();
+    expect(container.textContent).not.toContain('nimi-shell-runtime-bridge-unavailable');
   });
 
   it('does not confuse an unread configuration with an absent model', async () => {
@@ -311,13 +279,12 @@ describe('AiSettingsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '刷新状态' }));
     await waitFor(() => expect(advisor.parentElement?.textContent).toContain('配置未读取，待确认'));
     expect(advisor.parentElement?.textContent).not.toContain('本地模型');
-    expect(screen.queryByText('已保存 1 项设置')).toBeNull();
   });
 
   it('ignores an older refresh that completes after a newer failed refresh', async () => {
     let completeOldRead!: (value: unknown) => void;
     const { container } = renderPage();
-    await screen.findByText('已保存 1 项设置');
+    await waitFor(() => expect(container.textContent).toContain('本地模型'));
     readParentosAIConfigMock.mockImplementationOnce(() => new Promise((resolve) => { completeOldRead = resolve; }));
     fireEvent.click(screen.getByRole('button', { name: '刷新状态' }));
     readParentosAIConfigMock.mockResolvedValue({ state: 'unavailable', reasonCode: 'runtime-service-unavailable' });
@@ -325,6 +292,5 @@ describe('AiSettingsPage', () => {
     await waitFor(() => expect(container.textContent).toContain('配置未读取，待确认'));
     await act(async () => { completeOldRead({ state: 'ready', snapshot: DECLARED_SNAPSHOT }); });
     expect(container.textContent).toContain('配置未读取，待确认');
-    expect(screen.queryByText('已保存 1 项设置')).toBeNull();
   });
 });

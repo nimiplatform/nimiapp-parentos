@@ -23,13 +23,6 @@ export function createChildDirectoryPublisher(input: {
     const run = async () => {
       if (stopped) return;
       try {
-        // Constructing the client is side-effect free. The public status call
-        // lets the Host establish its session after launch or Runtime recovery.
-        if ('auth' in input.client) {
-          const access = await input.client.auth.status();
-          if (!access.sessionBound) throw new Error(access.reasonCode);
-        }
-        if (stopped) return;
         const rows = await input.readChildren();
         const ids = new Set<string>();
         const children = rows.map(row => {

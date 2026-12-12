@@ -23,7 +23,7 @@ describe('ParentOS local-app authority hardcut', () => {
   });
 
   it('hydrates app-owned data without constructing a protected Runtime client', () => {
-    expect(bridgeSource).toContain('createNimiLocalAppStandardShellSurface');
+    expect(bridgeSource).not.toContain('createNimiLocalAppStandardShellSurface');
     expect(bridgeSource).not.toContain('readInstalledNimiAppLaunchBinding');
     expect(bridgeSource).not.toContain('InstalledNimiAppLaunchBinding');
     expect(bootstrapSource).toContain('await dbInit(null, ADMITTED_REMINDER_RULE_IDS)');

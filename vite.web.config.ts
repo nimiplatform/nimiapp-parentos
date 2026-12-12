@@ -17,6 +17,9 @@ export default defineConfig((configEnv) => {
     plugins: stripPlugin(resolvedBase.plugins, 'nimi-app'),
   };
   return mergeConfig(baseWithoutNimiPlugin, {
+    // The Vite dependency scanner reads HTML before transformIndexHtml swaps the native entry.
+    optimizeDeps: { entries: ['main.web.tsx'] },
+    cacheDir: path.resolve(import.meta.dirname, 'node_modules/.vite/web'),
     plugins: [
       nimiAppVitePlugin({
         root: import.meta.dirname,

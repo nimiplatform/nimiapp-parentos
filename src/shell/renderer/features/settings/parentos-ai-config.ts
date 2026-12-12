@@ -26,10 +26,6 @@ export function slotIdForParentosCapability(
     : PARENTOS_TEXT_SLOT_ID;
 }
 
-export function getParentosAIConfigManager(): NimiLocalAppClient['aiConfig'] {
-  return getParentOSNimiClient().aiConfig;
-}
-
 type ParentosAIConfigCapabilityError = Error & { readonly reasonCode: string };
 
 function reasonCodeFromUnknownError(error: unknown): string {
@@ -44,7 +40,7 @@ function reasonCodeFromUnknownError(error: unknown): string {
 
 // ParentOS reads its covered self-owner AIConfig per declared slot; editing is
 // owned by the Nimi App Shell (side menu) and Nimi Home.
-export async function readParentosAIConfig(slotId?: ParentosAISlotId): Promise<
+export async function readParentosAIConfig(slotId: ParentosAISlotId): Promise<
   | { readonly state: 'ready'; readonly snapshot: ParentosAIConfigSnapshot }
   | { readonly state: 'not-configured'; readonly reasonCode: 'ai-config-not-found'; readonly snapshot: ParentosAIConfigSnapshot }
   | { readonly state: 'unavailable'; readonly reasonCode: string }
@@ -53,7 +49,7 @@ export async function readParentosAIConfig(slotId?: ParentosAISlotId): Promise<
     return { state: 'unavailable', reasonCode: 'nimi-shell-runtime-bridge-unavailable' };
   }
   try {
-    const snapshot = await getParentOSNimiClient().aiConfig.get(slotId ? { slotId } : undefined);
+    const snapshot = await getParentOSNimiClient().aiConfig.get({ slotId });
     if (!snapshot.config) {
       return { state: 'not-configured', reasonCode: 'ai-config-not-found', snapshot };
     }

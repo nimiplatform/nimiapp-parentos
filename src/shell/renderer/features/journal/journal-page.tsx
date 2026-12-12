@@ -38,7 +38,8 @@ import { getGuidedPrompts, type GuidedPromptContext } from './journal-guided-pro
 import { type ExperimentTemplate, getExperimentSuggestion } from './journal-experiment-templates.js';
 import type { ObservationFocusData, ObservationFocusOption } from './journal-observation-focus.js';
 import { REMINDER_RULES } from '../../knowledge-base/index.js';
-import { catchLog, catchLogThen } from '../../infra/telemetry/catch-log.js';
+import { useSlotAvailability } from '../settings/use-ai-slot.js';
+import { catchLog } from '../../infra/telemetry/catch-log.js';
 import { JournalPageCapture } from './journal-page-capture.js';
 import {
   clearJournalLocalDraft,
@@ -79,8 +80,8 @@ export default function JournalPage() {
   const [moodTag, setMoodTag] = useState<string | null>(null);
   const [subjectiveNotes, setSubjectiveNotes] = useState('');
   const [voiceDraft, setVoiceDraft] = useState<VoiceDraft>(EMPTY_VOICE_DRAFT);
-  const [voiceRuntimeAvailable, setVoiceRuntimeAvailable] = useState<boolean | null>(null);
-  const [taggingRuntimeAvailable, setTaggingRuntimeAvailable] = useState<boolean | null>(null);
+  const voiceRuntimeAvailable = useSlotAvailability('speech', hasVoiceTranscriptionRuntime);
+  const taggingRuntimeAvailable = useSlotAvailability('main', hasJournalTaggingRuntime);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -196,11 +197,6 @@ export default function JournalPage() {
   useEffect(() => {
     setSelectedRecorderId(child?.recorderProfiles?.[0]?.id ?? null);
   }, [child?.childId, child?.recorderProfiles]);
-
-  useEffect(() => {
-    hasVoiceTranscriptionRuntime().then(setVoiceRuntimeAvailable).catch(catchLogThen('journal', 'action:check-voice-runtime-failed', () => setVoiceRuntimeAvailable(false)));
-    hasJournalTaggingRuntime().then(setTaggingRuntimeAvailable).catch(catchLogThen('journal', 'action:check-tagging-runtime-failed', () => setTaggingRuntimeAvailable(false)));
-  }, []);
 
   useEffect(() => () => {
     recorderSessionRef.current?.cancel();

@@ -1,4 +1,4 @@
-import { DestinationLink } from '../../app-shell/app-navigation.js';
+import { openParentosModel } from '../settings/use-ai-slot.js';
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Button, IconButton, Surface, TextareaField } from '@nimiplatform/kit/ui';
 import type { VoiceDraft } from './journal-page-helpers.js';
@@ -401,7 +401,7 @@ export function VoicePreviewPanel({
       {voiceRuntimeAvailable === false ? (
         <p className="text-center text-[12px] text-[var(--nimi-text-muted)]">
           {i18nText('Journal.voiceCard.transcribeUnavailable')}{' '}
-          <DestinationLink destination={{ id: '/settings/ai' }} className="underline">{i18nText('AISettings.page.title')}</DestinationLink>
+          <button type="button" onClick={() => openParentosModel('speech')} className="underline">{i18nText('AISettings.page.speech')}</button>
         </p>
       ) : null}
       {voiceDraft.error ? (
