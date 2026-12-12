@@ -135,7 +135,7 @@ describe('report AI refresh', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByText('AI 未连接')).toBeTruthy());
-    fireEvent.click(screen.getByRole('link', { name: '去连接 AI' }));
+    fireEvent.click(screen.getByRole('link', { name: '查看可用功能' }));
     await waitFor(() => expect(screen.getByTestId('navigation-probe').textContent).toContain('/settings/ai'));
     expect(screen.queryByRole('button', { name: '用 AI 重写本期报告' })).toBeNull();
     expect(updateGrowthReportContentMock).not.toHaveBeenCalled();

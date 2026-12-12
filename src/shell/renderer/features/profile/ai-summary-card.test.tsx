@@ -40,12 +40,12 @@ describe('AISummaryCard unavailable guidance (PO-PROF-016)', () => {
     textGenerateMock.mockReset();
   });
 
-  it('directs to AI settings instead of retry when no text model is configured', async () => {
+  it('points to model selection and links to availability when the text model is missing', async () => {
     failWith('parentos-ai-capability-not-configured');
     renderCard();
 
-    expect(await screen.findByText('尚未配置 AI 模型，配置后即可查看智能分析')).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: '去配置 AI' }));
+    expect(await screen.findByText('要生成分析，请点侧边的 Nimi 按钮选择文字模型。')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: '查看可用功能' }));
     await waitFor(() => expect(screen.getByTestId('navigation-probe').textContent).toContain('/settings/ai'));
     expect(screen.queryByRole('button', { name: '重试' })).toBeNull();
     expect(screen.queryByRole('button', { name: '重新生成' })).toBeNull();
@@ -60,13 +60,13 @@ describe('AISummaryCard unavailable guidance (PO-PROF-016)', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('keeps retry next to an AI settings entry for other runtime failures', async () => {
+  it('keeps retry next to the availability link on other runtime failures', async () => {
     failWith('runtime-service-unavailable');
     renderCard();
 
     const retry = await screen.findByRole('button', { name: '重试' });
-    expect(screen.getByText('智能分析暂时无法生成，请重试或检查 AI 设置')).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'AI 设置' }));
+    expect(screen.getByText('这次未能生成分析。可以重试，或点侧边的 Nimi 按钮检查文字模型。')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'AI 功能与数据使用' }));
     await waitFor(() => expect(screen.getByTestId('navigation-probe').textContent).toContain('/settings/ai'));
 
     textGenerateMock.mockResolvedValue({ ok: true, text: '观察到身高稳步增长。', finishReason: 'stop', traceId: 'trace-1' });

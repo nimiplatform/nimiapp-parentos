@@ -199,8 +199,8 @@ describe('AdvisorPage', () => {
   it('blocks turns and model calls until a text model is configured', async () => {
     ai.available = false;
     renderAdvisorPage();
-    await waitFor(() => expect(screen.getByRole('link', { name: '去连接 AI' })).toBeTruthy());
-    fireEvent.click(screen.getByRole('link', { name: '去连接 AI' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: '查看可用功能' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('link', { name: '查看可用功能' }));
     await waitFor(() => expect(screen.getByTestId('navigation-probe').textContent).toContain('/settings/ai'));
     expect(screen.queryByPlaceholderText('输入问题...')).toBeNull();
     expect(ai.runParentosTextTurn).not.toHaveBeenCalled();

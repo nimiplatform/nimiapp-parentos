@@ -176,7 +176,7 @@ describe('AiSettingsPage', () => {
     const { container } = renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText('AI 设置')).toBeTruthy();
+      expect(screen.getByText('AI 功能与数据使用')).toBeTruthy();
     });
     await waitFor(() => {
       expect(container.textContent).toContain('成长顾问');

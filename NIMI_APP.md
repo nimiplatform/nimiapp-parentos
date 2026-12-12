@@ -25,7 +25,7 @@ ParentOS is available in both **Desktop (Windows x64 / macOS arm64)** and **Host
 
 ### 4. Growth Advisor & AI Model Routing
 - Ask everyday parenting questions in **Advisor** grounded in your child's recent local records and reviewed reference domains.
-- Choose writing and transcription models with the **Nimi** button at the edge of the window. **Settings → AI settings** shows where each request runs. Profiles, charts, reminders and journal entries work without a model.
+- Choose writing and transcription models with the **Nimi** button at the edge of the window. **Settings → AI features and data use** shows where each request runs. Profiles, charts, reminders and journal entries work without a model.
 - **Non-diagnostic boundary**: AI responses are strictly for everyday parenting reflection and general context. ParentOS never provides clinical diagnoses, mental health evaluations, comparative child rankings, medication guidance, or treatment plans. Always consult a qualified professional when you have questions about your child's health or development.
 
 ### 5. Navigation & Unsaved Draft Protection
@@ -40,7 +40,7 @@ ParentOS is available in both **Desktop (Windows x64 / macOS arm64)** and **Host
 2. Open the web edition, sign in with your Nimi account and connect to your primary PC. [ParentOS web edition](https://parentos.nimi.xyz/)
 3. For a first connection, open **Connections & access** in Nimi Home on that PC. Check the ParentOS website address and requested capabilities, then allow access.
 4. Refreshing restores your account session. Reconnect to the same primary PC to see your saved family records. If the connection drops, you can keep editing your journal draft and save it after reconnecting.
-5. Open the connection control in the top bar to see its status, reconnect manually or sign out of ParentOS. Signing out clears the current view and unsaved edits. Saved records remain on the primary PC.
+5. Use the **Nimi** button on the side to see its status, reconnect manually or sign out of ParentOS. Signing out clears the current view and unsaved edits. Saved records remain on the primary PC.
 
 ---
 

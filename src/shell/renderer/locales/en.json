@@ -154,7 +154,7 @@
         "desc": "View and manage custom reminder frequencies"
       },
       "ai": {
-        "label": "AI Settings",
+        "label": "AI features and data use",
         "desc": "Check availability for the advisor, reports and transcription"
       }
     },
@@ -670,7 +670,7 @@
   "AISettings": {
     "page": {
       "backToSettings": "Back to Settings",
-      "title": "AI Settings",
+      "title": "AI features and data use",
       "subtitle": "See which features are available and where each request is processed.",
       "refreshRuntime": "Refresh status"
     },
@@ -1663,10 +1663,10 @@
     },
     "runtimeGate": {
       "title": "Turn on the growth advisor for {{childName}}",
-      "description": "Once you choose a Local or Cloud model in AI Settings, the advisor uses the profile and local records to answer everyday questions about your child's growth.",
-      "hint": "Finish connecting in AI Settings, then come back here to ask",
-      "message": "Choose a model in AI Settings to start asking questions",
-      "action": "Connect AI"
+      "description": "The advisor uses the profile and relevant records to help with questions about your child’s daily life.",
+      "hint": "Choose a writing model using the Nimi button on the side.",
+      "message": "To ask the advisor, use the Nimi button on the side to choose a writing model.",
+      "action": "See which features are available"
     },
     "journalContext": {
       "title": "What would you like to discuss about this journal entry?",
@@ -1818,7 +1818,7 @@
     },
     "answerPrompt": {
       "identity": "You are the growth advisor in ParentOS. You help parents understand their child's records, what matters at this stage, and what they can do.",
-      "modelIdentity": "When asked who you are or which model you are, say you are the ParentOS growth advisor using the model the parent chose in AI Settings; do not invent a specific model name, version, or vendor, and do not claim to run on this device or in the cloud.",
+      "modelIdentity": "If asked about your identity, introduce yourself as the ParentOS growth advisor using the model the parent selected in Nimi. Do not guess its name, version, provider or processing location.",
       "boundaryTitle": "Facts and boundaries:",
       "boundary": {
         "currentFacts": "- [Records read this time] were read from local storage when this message was sent and are the only up-to-date facts. Numbers in earlier turns, your previous answers, and parent guesses may be outdated or wrong; when they differ, the records read this time win. The checklist below (or the digest in the records) is the code-computed state of each category; its numbers are authoritative.",
@@ -1901,7 +1901,7 @@
       "title": "Journal {{date}}"
     },
     "failure": {
-      "ai-unavailable": "AI is not ready, so there is no answer this time. Check the model in AI Settings and ask again.",
+      "ai-unavailable": "The advisor couldn’t reply. Check the writing model with the Nimi button on the side and try again.",
       "history-read": "Could not read this conversation's history, so there is no answer this time.",
       "intent": "Could not determine what your question covers. Rephrase it or try again.",
       "facts-read": "Could not read the {{groups}} records, so no answer was generated. A failed read does not mean there are no records.",
@@ -2413,7 +2413,7 @@
       "deleteRecording": "Delete recording",
       "transcribing": "AI is transcribing...",
       "transcribe": "Convert to text",
-      "transcribeUnavailable": "You can save the recording as it is. To turn speech into text, check your transcription model in Settings → AI settings.",
+      "transcribeUnavailable": "You can still save the recording. To transcribe it, check the transcription model with the Nimi button on the side.",
       "transcriptLabel": "Transcript (editable)",
       "transcriptPlaceholder": "Edit the transcript here..."
     },
@@ -4933,12 +4933,12 @@
     "updating": "Updating",
     "refresh": "Refresh",
     "unavailable": {
-      "notConfigured": "No AI model is configured yet. Set one up to view AI analysis.",
+      "notConfigured": "To generate a summary, choose a writing model with the Nimi button on the side.",
       "hostAbsent": "Open ParentOS from Apps in Nimi Desktop to view AI analysis.",
-      "runtimeFailed": "Couldn't generate AI analysis right now. Try again or check AI Settings."
+      "runtimeFailed": "The summary couldn’t be generated. Try again or check your model with the Nimi button on the side."
     },
-    "configureAI": "Configure AI",
-    "openAISettings": "AI Settings",
+    "configureAI": "See which features are available",
+    "openAISettings": "AI features and data use",
     "retry": "Retry",
     "safeFallback": "Data has been recorded. Update it regularly to get a more accurate analysis.",
     "truncatedSuffix": " (The response may be incomplete. Click Update in the top right to regenerate.)",
@@ -5243,8 +5243,8 @@
       "ai": {
         "sourceLocal": "Local",
         "offlineTitle": "AI not connected",
-        "offlineBody": "Reports currently list facts from your local records. Connect AI to rewrite them as growth narratives.",
-        "connectAction": "Connect AI",
+        "offlineBody": "Your report lists the facts in your local records. To turn them into a narrative, choose a writing model with the Nimi button on the side.",
+        "connectAction": "See which features are available",
         "readyTitle": "AI connected",
         "readyBody": "AI is connected. New reports will be written by AI from your local records.",
         "pendingBody": "{{count}} reports were generated before AI was connected and currently only list local facts. AI can rewrite them into growth narratives using the local records from each period, without changing your original records.",
@@ -5769,9 +5769,9 @@
     },
     "ai": {
       "title": "What AI uses",
-      "body": "The advisor, reports, and summaries use only the local records and input needed for each request, and voice transcription processes the audio you record. AI features run through Nimi using the model selected in AI settings. With a Local model, requests are processed on this device. With a Cloud model, the required context is sent through Nimi to your chosen cloud provider under its own terms and pricing. ParentOS never syncs or backs up your records to the cloud.",
+      "body": "The advisor, reports and summaries use your input and the records needed for the request. Transcription uses the audio you record. Choose a model with the Nimi button on the side. A local model runs on your PC. A cloud model receives the required text or audio under the service’s terms and may incur charges. ParentOS does not back up or sync family records to the cloud.",
       "account": "Nimi Desktop manages sign-in and authorization for Nimi capabilities, including AI. Local profiles remain in the same device-local store when Nimi accounts change. When AI is unavailable, you can still view and manage these local records.",
-      "action": "View AI settings"
+      "action": "See how AI uses your data"
     },
     "backup": {
       "title": "What a backup includes",
@@ -5805,7 +5805,7 @@
       },
       "insights": {
         "title": "Use AI to organize and understand",
-        "body": "Explore existing records with the advisor, summaries and reports. AI features require Nimi access authorization and a Local or Cloud model chosen in AI settings."
+        "body": "Use the advisor, summaries and reports to look back over your records. When you want to use these features, allow access in Nimi Home and choose a writing model with the Nimi button on the side."
       }
     },
     "boundary": {
