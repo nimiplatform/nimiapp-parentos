@@ -1,8 +1,7 @@
 ## 0.1.12
 
-- Home’s app library now introduces the family journal with original cover art and bilingual examples.
-- The desktop and web builds use SDK 0.24.0-rc.13, Kit 0.24.0-rc.22 and App Tools 0.16.0-rc.20. The App menu's About and Keyboard shortcuts dialogs now have a close button in the header.
-- Installed Home can build the Electron development host when the system pnpm version differs from the version pinned by ParentOS.
+- Use the Nimi button beside the journal to set up writing and speech models. Changing a selection keeps the family record you are editing in view.
+- Home’s app library includes a bilingual introduction and examples. The About and Keyboard shortcuts dialogs can now be closed from their headers.
 
 ## 0.1.11 · Bilingual Storefront, pure-main bundle & Deflate `.nimiapp` release
 
@@ -10,10 +9,6 @@
 - Switched the Electron main process packaging to a pure single-file bundle without `node_modules` staging (shipping only the target platform's protected-local native binding and the Rust `parentos_host` sidecar) and enabled deterministic bounded Deflate `.nimiapp` compression.
 - Added complete bilingual Nimi App Storefront presentation (`lifestyle` category, Chinese/English user introductions `NIMI_APP.md` and `NIMI_APP.en.md`, tags, highlights, localized 16:9 cover artwork, and 5 localized product screenshots) packaged separately in the release's aggregated storefront media archive without increasing native installer size, with pinned LF line endings for byte-identical cross-platform presentation.
 - Aligns the native desktop release (`windows-x86_64`, `macos-aarch64` Electron + Rust SQLite sidecar) with the admitted hosted Web edition (`https://parentos.nimi.xyz/`).
-
-## Current source — public platform packages
-
-The current source uses the published SDK 0.21.0, Kit/native 0.21.0, App Tools 0.13.0, and Nimi Coding 0.6.5. Dependencies resolve directly from public registries without local archive overrides. Run `pnpm install --frozen-lockfile` to install the locked versions. Earlier release checks below apply only to their recorded dependency combinations.
 
 ## 0.1.9 · Recorded published platform dependencies
 
