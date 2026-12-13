@@ -1,4 +1,4 @@
-## 0.1.12
+## 0.1.13
 
 - Use the Nimi button beside the journal to set up writing and speech models. Changing a selection keeps the family record you are editing in view.
 - Home’s app library includes a bilingual introduction and examples. The About and Keyboard shortcuts dialogs can now be closed from their headers.

@@ -1,6 +1,6 @@
 {
   "name": "nimiapp-parentos",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "AI-driven child growth operating system for ParentOS desktop.",
   "author": "Nimi Platform",
   "private": true,
