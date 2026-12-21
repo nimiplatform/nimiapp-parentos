@@ -928,4 +928,76 @@ describe('JournalPage', () => {
       expect(screen.getByText(/还没有随记，先写下一条吧/i)).toBeTruthy();
     });
   });
+
+  it('cancels a microphone session that resolves after switching to another child profile', async () => {
+    const firstChild = useAppStore.getState().children[0]!;
+    useAppStore.setState({
+      children: [firstChild, { ...firstChild, childId: 'child-2', displayName: 'Second child' }],
+    });
+    let resolveMic!: (session: Awaited<ReturnType<typeof startVoiceRecording>>) => void;
+    const cancelSpy = vi.fn();
+    vi.mocked(startVoiceRecording).mockImplementationOnce(() => new Promise((resolve) => { resolveMic = resolve; }));
+
+    renderPage();
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: '语音记事' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '开始语音记录' })); });
+
+    act(() => { useAppStore.setState({ activeChildId: 'child-2' }); });
+
+    await act(async () => {
+      resolveMic({
+        stop: vi.fn(),
+        cancel: cancelSpy,
+        getLevel: () => 0,
+        getDurationMs: () => 0,
+      });
+    });
+
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: '完成' })).toBeNull();
+  });
+
+  it('aborts in-flight voice transcription on child switch and never writes stale transcript into the next child', async () => {
+    const firstChild = useAppStore.getState().children[0]!;
+    useAppStore.setState({
+      children: [firstChild, { ...firstChild, childId: 'child-2', displayName: 'Second child' }],
+    });
+    vi.mocked(startVoiceRecording).mockResolvedValueOnce({
+      stop: vi.fn().mockResolvedValue({
+        blob: new Blob(['child-1-voice'], { type: 'audio/webm' }),
+        mimeType: 'audio/webm',
+        previewUrl: 'blob:child-1-voice',
+        levelSamples: [0.2, 0.4],
+        durationMs: 1200,
+      }),
+      cancel: vi.fn(),
+      getLevel: () => 0.2,
+      getDurationMs: () => 1200,
+    });
+    let capturedSignal: AbortSignal | undefined;
+    let finishTranscribe!: (value: { transcript: string; artifacts: []; trace: Record<string, never> }) => void;
+    vi.mocked(transcribeVoiceObservation).mockImplementationOnce((input) => {
+      capturedSignal = input.signal;
+      return new Promise((resolve) => { finishTranscribe = resolve; });
+    });
+
+    renderPage();
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: '语音记事' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '开始语音记录' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '完成' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '转为文字' })); });
+
+    await waitFor(() => expect(transcribeVoiceObservation).toHaveBeenCalledTimes(1));
+    expect(capturedSignal?.aborted).toBe(false);
+
+    act(() => { useAppStore.setState({ activeChildId: 'child-2' }); });
+    expect(capturedSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      finishTranscribe({ transcript: '旧档案的语音转写文本', artifacts: [], trace: {} });
+    });
+
+    expect(screen.queryByDisplayValue('旧档案的语音转写文本')).toBeNull();
+    expect(insertJournalEntryWithTagsMock).not.toHaveBeenCalled();
+  });
 });

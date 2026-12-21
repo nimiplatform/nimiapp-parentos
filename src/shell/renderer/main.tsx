@@ -4,6 +4,7 @@ import { createDesktopNimiAppSession } from '@nimiplatform/app-shell/runtime';
 import { NimiThemeProvider } from '@nimiplatform/kit/ui';
 import { App } from './App.js';
 import { DesktopNimiShellHost } from './app-shell/desktop-shell-host.js';
+import { bindDesktopSessionInvalidation } from './infra/desktop-session-invalidation.js';
 import { installParentosGlobalErrorLogging } from './infra/telemetry/renderer-log.js';
 import { installParentosTauriRuntimeHook } from './infra/tauri-runtime-hook.js';
 import './styles.css';
@@ -18,7 +19,7 @@ declare global {
 }
 
 const desktopSession = createDesktopNimiAppSession();
-const stopWatching = window.parentOSHost?.onSessionInvalidated(() => desktopSession.disconnectRuntime());
+const stopWatching = bindDesktopSessionInvalidation(window.parentOSHost, desktopSession);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

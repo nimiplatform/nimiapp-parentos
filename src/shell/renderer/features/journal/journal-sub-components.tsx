@@ -4,6 +4,7 @@ import { Button, DashedAddButton, DialogTitle, OverlayShell, StatusBadge, Surfac
 import type { JournalTagInsertRow } from '../../bridge/sqlite-bridge.js';
 import { ulid } from '../../bridge/ulid.js';
 import { catchLog } from '../../infra/telemetry/catch-log.js';
+import { useParentOSScope } from '../../infra/parentos-nimi-client.js';
 import type { ObservationDimension } from '../../knowledge-base/index.js';
 import { suggestJournalTags } from './ai-journal-tagging.js';
 import type { JournalTagSuggestion } from './ai-journal-tagging.js';
@@ -139,6 +140,7 @@ export function SaveConfirmationModal({
   textPreview, selectedDimension, selectedTags, dimensions,
   draftTextForTagging, onConfirm, onCancel,
 }: SaveConfirmationModalProps) {
+  const scope = useParentOSScope();
   const [aiStatus, setAiStatus] = useState<TagSuggestionStatus>('idle');
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiSuggestion, setAiSuggestion] = useState<JournalTagSuggestion | null>(null);
@@ -158,6 +160,15 @@ export function SaveConfirmationModal({
     if (candidateDimensions.length === 0) return;
 
     const controller = new AbortController();
+    const onScopeAbort = () => controller.abort();
+    const boundScopeSignal = scope?.signal;
+    if (boundScopeSignal) {
+      if (boundScopeSignal.aborted) {
+        controller.abort();
+      } else {
+        boundScopeSignal.addEventListener('abort', onScopeAbort, { once: true });
+      }
+    }
     setAiStatus('suggesting');
     suggestJournalTags({ draftText: draftTextForTagging, candidateDimensions, signal: controller.signal })
       .then((suggestion) => {
@@ -174,8 +185,11 @@ export function SaveConfirmationModal({
         setAiSuggestion(null);
         setAiStatus('failed');
       });
-    return () => controller.abort();
-  }, [draftTextForTagging, selectedDimension, dimensions, attempt]);
+    return () => {
+      boundScopeSignal?.removeEventListener('abort', onScopeAbort);
+      controller.abort();
+    };
+  }, [draftTextForTagging, selectedDimension, dimensions, attempt, scope]);
 
   const handleToggleAiTag = (tag: string) => {
     setSelectedAiTags((prev) => {

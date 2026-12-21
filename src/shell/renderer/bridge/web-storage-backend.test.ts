@@ -315,4 +315,76 @@ describe('ParentOS Web storage backend', () => {
     );
     expect(missing).toEqual([]);
   });
+
+  it('scopes authenticated Web queries to the selected child profile and isolates across account scope switches', async () => {
+    const accountA = createMemoryAssetsClient();
+    const accountB = createMemoryAssetsClient();
+    const controller = createParentOSWebStorageController();
+
+    const scopeA = new AbortController();
+    controller.bindScope({ assets: accountA.assets, signal: scopeA.signal });
+    await controller.executor.invoke('db_init', { appAccountId: null, admittedReminderRuleIds: [] });
+    await controller.executor.invoke('create_family', {
+      familyId: 'fam-a', displayName: 'A 家庭', now: '2026-11-20T01:00:00.000Z',
+    });
+    for (const [childId, displayName] of [['child-1', '小安'], ['child-2', '小宁']] as const) {
+      await controller.executor.invoke('create_child', {
+        childId, familyId: 'fam-a', displayName, gender: 'female', birthDate: '2024-05-10',
+        birthWeightKg: null, birthHeightCm: null, birthHeadCircCm: null, avatarPath: null,
+        nurtureMode: 'balanced', nurtureModeOverrides: null, allergies: null, medicalNotes: null,
+        recorderProfiles: null, now: '2026-11-20T01:00:01.000Z',
+      });
+    }
+    await controller.executor.invoke('insert_measurement', {
+      measurementId: 'm-1', childId: 'child-1', typeId: 'height', value: 105,
+      measuredAt: '2026-11-20', ageMonths: 30, percentile: null, source: null, notes: null,
+      now: '2026-11-20T01:01:00.000Z',
+    });
+    await controller.executor.invoke('insert_measurement', {
+      measurementId: 'm-2', childId: 'child-2', typeId: 'height', value: 92,
+      measuredAt: '2026-11-20', ageMonths: 18, percentile: null, source: null, notes: null,
+      now: '2026-11-20T01:02:00.000Z',
+    });
+    await controller.executor.invoke('insert_journal_entry', {
+      entryId: 'j-1', childId: 'child-1', contentType: 'text', textContent: '小安的随记',
+      voicePath: null, photoPaths: null, recordedAt: '2026-11-20T01:05:00.000Z', ageMonths: 30,
+      observationMode: null, dimensionId: null, selectedTags: null, guidedAnswers: null,
+      observationDuration: null, keepsake: 0, keepsakeTitle: null, keepsakeReason: null,
+      moodTag: null, recorderId: null, now: '2026-11-20T01:05:00.000Z',
+    });
+    await controller.executor.invoke('insert_journal_entry', {
+      entryId: 'j-2', childId: 'child-2', contentType: 'text', textContent: '小宁的随记',
+      voicePath: null, photoPaths: null, recordedAt: '2026-11-20T01:06:00.000Z', ageMonths: 18,
+      observationMode: null, dimensionId: null, selectedTags: null, guidedAnswers: null,
+      observationDuration: null, keepsake: 0, keepsakeTitle: null, keepsakeReason: null,
+      moodTag: null, recorderId: null, now: '2026-11-20T01:06:00.000Z',
+    });
+
+    const child1Measurements = await controller.executor.invoke<Array<{ childId: string; value: number }>>(
+      'get_measurements', { childId: 'child-1', typeId: null },
+    );
+    const child2Measurements = await controller.executor.invoke<Array<{ childId: string; value: number }>>(
+      'get_measurements', { childId: 'child-2', typeId: null },
+    );
+    expect(child1Measurements).toEqual([expect.objectContaining({ childId: 'child-1', value: 105 })]);
+    expect(child2Measurements).toEqual([expect.objectContaining({ childId: 'child-2', value: 92 })]);
+
+    const child1Entries = await controller.executor.invoke<Array<{ entryId: string; childId: string }>>(
+      'get_journal_entries', { childId: 'child-1', limit: null },
+    );
+    const child2Entries = await controller.executor.invoke<Array<{ entryId: string; childId: string }>>(
+      'get_journal_entries', { childId: 'child-2', limit: null },
+    );
+    expect(child1Entries).toEqual([expect.objectContaining({ entryId: 'j-1', childId: 'child-1' })]);
+    expect(child2Entries).toEqual([expect.objectContaining({ entryId: 'j-2', childId: 'child-2' })]);
+
+    // Switching to Account B clears Account A's in-memory state and exposes zero records from Account A
+    scopeA.abort();
+    const scopeB = new AbortController();
+    controller.bindScope({ assets: accountB.assets, signal: scopeB.signal });
+    await controller.executor.invoke('db_init', { appAccountId: null, admittedReminderRuleIds: [] });
+    expect(await controller.executor.invoke('get_family')).toBeNull();
+    expect(await controller.executor.invoke('get_measurements', { childId: 'child-1', typeId: null })).toEqual([]);
+    expect(await controller.executor.invoke('get_journal_entries', { childId: 'child-1', limit: null })).toEqual([]);
+  });
 });

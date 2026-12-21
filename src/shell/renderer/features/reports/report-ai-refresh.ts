@@ -1,3 +1,4 @@
+import { getNimiShell } from '@nimiplatform/app-shell';
 import type { ChildProfile } from '../../app-shell/app-store.js';
 import {
   getAllergyRecords, getDentalRecords, getFitnessAssessments, getJournalEntries,
@@ -62,45 +63,90 @@ export function isAiRefreshableContent(content: ParsedReportContent): boolean {
 
 const inFlightByReport = new Map<string, Promise<NarrativeReportContent>>();
 
-async function rewriteReport(child: ChildProfile, report: GrowthReportRow): Promise<NarrativeReportContent> {
-  if (!isAiRefreshableContent(parseReportContent(report.content))) {
-    throw new Error(`Growth report is not a local structured report: ${report.reportId}`);
+function createScopedAbort(signal?: AbortSignal) {
+  const controller = new AbortController();
+  const scopeSignal = getNimiShell()?.scope?.signal;
+  const abort = () => controller.abort();
+  if (signal?.aborted || scopeSignal?.aborted) {
+    controller.abort();
+  } else {
+    signal?.addEventListener('abort', abort, { once: true });
+    scopeSignal?.addEventListener('abort', abort, { once: true });
   }
-  if (!(await hasReportTextRuntime())) {
-    throw new Error(i18nText('Reports.page.ai.runtimeUnavailable'));
-  }
+  return {
+    signal: controller.signal,
+    dispose() {
+      signal?.removeEventListener('abort', abort);
+      scopeSignal?.removeEventListener('abort', abort);
+    },
+  };
+}
 
-  const reportType = report.reportType as GrowthReportType;
-  const data = await loadReportDomainData(child.childId);
-  const built = await generateNarrativeReportForPeriod({
-    child,
-    period: { start: report.periodStart, end: report.periodEnd },
-    data,
-    reportType,
-  });
-  if (built.content.version !== 2) {
-    throw new Error(`Runtime narration returned an unsupported payload: ${report.reportId}`);
+function throwIfAborted(signal: AbortSignal): void {
+  if (signal.aborted) {
+    throw new DOMException('The operation was aborted.', 'AbortError');
   }
+}
 
-  const content: NarrativeReportContent = { ...built.content, reportType };
-  if (reportType !== 'monthly') {
-    content.title = buildNarrativeTitle(child.displayName, reportType);
-    content.subtitle = i18nText('Reports.page.periodSubtitle', {
-      start: report.periodStart.slice(0, 10),
-      end: report.periodEnd.slice(0, 10),
+async function rewriteReport(
+  child: ChildProfile,
+  report: GrowthReportRow,
+  options?: { signal?: AbortSignal },
+): Promise<NarrativeReportContent> {
+  const scoped = createScopedAbort(options?.signal);
+  try {
+    throwIfAborted(scoped.signal);
+    if (!isAiRefreshableContent(parseReportContent(report.content))) {
+      throw new Error(`Growth report is not a local structured report: ${report.reportId}`);
+    }
+    if (!(await hasReportTextRuntime())) {
+      throwIfAborted(scoped.signal);
+      throw new Error(i18nText('Reports.page.ai.runtimeUnavailable'));
+    }
+    throwIfAborted(scoped.signal);
+
+    const reportType = report.reportType as GrowthReportType;
+    const data = await loadReportDomainData(child.childId);
+    throwIfAborted(scoped.signal);
+    const built = await generateNarrativeReportForPeriod({
+      child,
+      period: { start: report.periodStart, end: report.periodEnd },
+      data,
+      reportType,
+      signal: scoped.signal,
     });
-  }
+    throwIfAborted(scoped.signal);
+    if (built.content.version !== 2) {
+      throw new Error(`Runtime narration returned an unsupported payload: ${report.reportId}`);
+    }
 
-  // Same growth_reports row, same period and reportType: only content changes.
-  await updateGrowthReportContent({ reportId: report.reportId, content: JSON.stringify(content), now: isoNow() });
-  return content;
+    const content: NarrativeReportContent = { ...built.content, reportType };
+    if (reportType !== 'monthly') {
+      content.title = buildNarrativeTitle(child.displayName, reportType);
+      content.subtitle = i18nText('Reports.page.periodSubtitle', {
+        start: report.periodStart.slice(0, 10),
+        end: report.periodEnd.slice(0, 10),
+      });
+    }
+
+    // Same growth_reports row, same period and reportType: only content changes.
+    throwIfAborted(scoped.signal);
+    await updateGrowthReportContent({ reportId: report.reportId, content: JSON.stringify(content), now: isoNow() });
+    return content;
+  } finally {
+    scoped.dispose();
+  }
 }
 
 // @nimi-authority: rule.parentos.advs.r009
-export function refreshReportWithAi(child: ChildProfile, report: GrowthReportRow): Promise<NarrativeReportContent> {
+export function refreshReportWithAi(
+  child: ChildProfile,
+  report: GrowthReportRow,
+  options?: { signal?: AbortSignal },
+): Promise<NarrativeReportContent> {
   const existing = inFlightByReport.get(report.reportId);
   if (existing) return existing;
-  const pending = rewriteReport(child, report).finally(() => {
+  const pending = rewriteReport(child, report, options).finally(() => {
     inFlightByReport.delete(report.reportId);
   });
   inFlightByReport.set(report.reportId, pending);

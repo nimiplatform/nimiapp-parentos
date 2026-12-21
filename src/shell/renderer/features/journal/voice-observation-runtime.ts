@@ -29,6 +29,12 @@ export async function hasVoiceTranscriptionRuntime(): Promise<boolean> {
     && hasParentosAIConfigCapability(PARENTOS_AUDIO_TRANSCRIBE_CAPABILITY_CONTRACT);
 }
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new DOMException('The operation was aborted.', 'AbortError');
+  }
+}
+
 // @nimi-authority: rule.parentos.jour.r006
 // @nimi-authority: rule.parentos.jour.r007
 // @nimi-authority: rule.parentos.jour.r008
@@ -37,6 +43,7 @@ export async function transcribeVoiceObservation(input: {
   signal?: AbortSignal;
   mimeType: string;
 }): Promise<VoiceObservationTranscription> {
+  throwIfAborted(input.signal);
   const mimeType = input.mimeType.trim();
   if (!mimeType) {
     throw new Error('voice observation transcription requires a mimeType');
@@ -54,15 +61,19 @@ export async function transcribeVoiceObservation(input: {
     );
   }
   await requireParentosAIConfigCapability(PARENTOS_AUDIO_TRANSCRIBE_CAPABILITY_CONTRACT);
+  throwIfAborted(input.signal);
 
   const audioBytes = await input.audioBlob.arrayBuffer();
+  throwIfAborted(input.signal);
   const prepared = await prepareRecordedAudioForUpload(audioBytes, mimeType);
+  throwIfAborted(input.signal);
   const client = getParentOSNimiClient();
   const source = await client.ai.artifacts.uploadStream({
     body: prepared.bytes,
     mimeType: prepared.mimeType,
     signal: input.signal,
   });
+  throwIfAborted(input.signal);
   const uploaded = prepared.mimeType === 'audio/flac'
     ? await client.ai.artifacts.upload({
         source: { kind: 'artifact', artifactId: source.artifactId },
@@ -70,6 +81,7 @@ export async function transcribeVoiceObservation(input: {
         audioPreparation: { profile: 'canonical-pcm-v1' },
       })
     : source;
+  throwIfAborted(input.signal);
   const result = await runRuntimeSpeechTranscribe({
     runtime: {
       ai: createNimiLocalAppRuntimeScenarioJobClient(client.ai, { slotId: PARENTOS_SPEECH_SLOT_ID }),
@@ -79,7 +91,9 @@ export async function transcribeVoiceObservation(input: {
     mimeType: uploaded.mimeType,
     scenarioId: `parentos-journal-voice-${ulid()}`,
     surfaceId: 'parentos.journal.voice-observation',
+    ...(input.signal ? { signal: input.signal } : {}),
   });
+  throwIfAborted(input.signal);
   if (!result.ok) {
     throw Object.assign(new Error(result.message), {
       reasonCode: result.error.reasonCode || result.error.code,

@@ -7,6 +7,7 @@ import { ChevronDown } from 'lucide-react';
 import { computeAgeMonthsAt, formatAge, useAppStore, type ChildProfile } from '../../app-shell/app-store.js';
 import { getGrowthReports, insertGrowthReport, updateGrowthReportContent } from '../../bridge/sqlite-bridge.js';
 import { isoNow, ulid } from '../../bridge/ulid.js';
+import { useParentOSScope } from '../../infra/parentos-nimi-client.js';
 import { catchLog } from '../../infra/telemetry/catch-log.js';
 import { generateNarrativeReportForPeriod } from './narrative-prompt.js';
 import { StructuredReportViewer } from './reports-structured-viewer.js';
@@ -160,9 +161,36 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
   const [refreshingIds, setRefreshingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const batchStopRef = useRef(false);
+  const batchAbortRef = useRef<AbortController | null>(null);
+  const generateAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
   const viewerRef = useRef<HTMLDivElement>(null);
+  const scope = useParentOSScope();
+  const scopeSignalRef = useRef<AbortSignal | null>(scope?.signal ?? null);
+  scopeSignalRef.current = scope?.signal ?? null;
 
-  useEffect(() => () => { batchStopRef.current = true; }, [child?.childId]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      batchStopRef.current = true;
+      batchAbortRef.current?.abort();
+      batchAbortRef.current = null;
+      generateAbortRef.current?.abort();
+      generateAbortRef.current = null;
+    };
+  }, [child?.childId]);
+
+  useEffect(() => {
+    if (!scope) return;
+    const onScopeAbort = () => {
+      batchStopRef.current = true;
+      batchAbortRef.current?.abort();
+      generateAbortRef.current?.abort();
+    };
+    scope.signal.addEventListener('abort', onScopeAbort, { once: true });
+    return () => scope.signal.removeEventListener('abort', onScopeAbort);
+  }, [scope]);
 
   useEffect(() => { const d = computePresetDates('this-quarter'); setPeriodStart(d.start); setPeriodEnd(d.end); }, []);
   useEffect(() => {
@@ -174,6 +202,7 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
     }
 
     let cancelled = false;
+    const autoAbort = new AbortController();
     setReports([]);
     setSelectedReportId(null);
     setReportLoadState('loading');
@@ -202,7 +231,7 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
       }
 
       try {
-        const generatedReportId = await autoGenerateMonthlyReport(child);
+        const generatedReportId = await autoGenerateMonthlyReport(child, { signal: autoAbort.signal });
         if (cancelled) return;
         if (generatedReportId) {
           rows = requireValidPersistedReports(child.createdAt, await getGrowthReports(child.childId));
@@ -218,7 +247,10 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
       if (!cancelled) setReportLoadState('ready');
     })();
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      autoAbort.abort();
+    };
   }, [child, reloadKey, pageWorkAllowed]);
 
   if (!child) return <div className="report-page-shell"><div className="report-page-container"><p className="report-muted-text">{i18nText('Reports.page.noChild')}</p></div></div>;
@@ -237,43 +269,63 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
     return next;
   });
 
-  const rewriteOne = async (report: PersistedReport) => {
+  const rewriteOne = async (report: PersistedReport, signal?: AbortSignal) => {
     setRefreshError(null);
     markRefreshing(report.reportId, true);
     try {
-      await refreshReportWithAi(activeChild, report);
-      setReports(requireValidPersistedReports(activeChild.createdAt, await getGrowthReports(activeChild.childId)));
+      await refreshReportWithAi(activeChild, report, signal ? { signal } : undefined);
+      if (!mountedRef.current || signal?.aborted) return false;
+      const refreshed = requireValidPersistedReports(activeChild.createdAt, await getGrowthReports(activeChild.childId));
+      if (!mountedRef.current || signal?.aborted) return false;
+      setReports(refreshed);
       return true;
     } catch (error) {
+      if (signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+        return false;
+      }
+      if (!mountedRef.current) return false;
       catchLog('reports', 'action:refresh-report-with-ai-failed', 'warn')(error);
       setRefreshError(i18nText('Reports.page.ai.refreshFailed', {
         message: error instanceof Error ? error.message : String(error),
       }));
       return false;
     } finally {
-      markRefreshing(report.reportId, false);
+      if (mountedRef.current) {
+        markRefreshing(report.reportId, false);
+      }
     }
   };
 
   const handleRefreshOne = async (report: PersistedReport) => {
-    if (await rewriteOne(report)) nimiToast.success(i18nText('Reports.page.ai.refreshSuccess'));
+    if (await rewriteOne(report) && mountedRef.current) {
+      nimiToast.success(i18nText('Reports.page.ai.refreshSuccess'));
+    }
   };
 
   // Sequential on purpose: each rewrite is one bounded inference request, and
   // a failure stops the batch so the parent sees which report kept its old text.
   const handleRefreshAll = async () => {
     const queue = [...localReports];
+    batchAbortRef.current?.abort();
+    const controller = new AbortController();
+    batchAbortRef.current = controller;
     batchStopRef.current = false;
     setBatchProgress({ done: 0, total: queue.length });
     let done = 0;
-    for (const report of queue) {
-      if (batchStopRef.current) break;
-      if (!(await rewriteOne(report))) break;
-      done += 1;
-      setBatchProgress({ done, total: queue.length });
+    try {
+      for (const report of queue) {
+        if (batchStopRef.current || controller.signal.aborted || !mountedRef.current) break;
+        if (!(await rewriteOne(report, controller.signal))) break;
+        done += 1;
+        if (mountedRef.current) setBatchProgress({ done, total: queue.length });
+      }
+    } finally {
+      if (batchAbortRef.current === controller) batchAbortRef.current = null;
+      if (mountedRef.current) {
+        setBatchProgress(null);
+        if (done > 0) nimiToast.success(i18nText('Reports.page.ai.refreshAllDone', { count: done }));
+      }
     }
-    setBatchProgress(null);
-    if (done > 0) nimiToast.success(i18nText('Reports.page.ai.refreshAllDone', { count: done }));
   };
 
   const handlePresetChange = (p: PeriodPreset) => { setPeriodPreset(p); if (p !== 'custom') { const d = computePresetDates(p); setPeriodStart(d.start); setPeriodEnd(d.end); } };
@@ -288,12 +340,17 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
   const handleContentUpdate = async (reportId: string, updated: NarrativeReportContent) => {
     try {
       await updateGrowthReportContent({ reportId, content: JSON.stringify(updated), now: isoNow() });
-      setReports(requireValidPersistedReports(activeChild.createdAt, await getGrowthReports(activeChild.childId)));
+      if (!mountedRef.current) return false;
+      const refreshed = requireValidPersistedReports(activeChild.createdAt, await getGrowthReports(activeChild.childId));
+      if (!mountedRef.current) return false;
+      setReports(refreshed);
       return true;
     } catch (error) {
-      nimiToast.danger(i18nText('Reports.page.contentSaveFailed', {
-        message: error instanceof Error ? error.message : String(error),
-      }));
+      if (mountedRef.current) {
+        nimiToast.danger(i18nText('Reports.page.contentSaveFailed', {
+          message: error instanceof Error ? error.message : String(error),
+        }));
+      }
       return false;
     }
   };
@@ -301,12 +358,25 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
   const handleGenerate = async () => {
     const bounds = resolvePeriodBounds(periodStart, periodEnd);
     if (!bounds) { nimiToast.warning(i18nText('Reports.page.invalidPeriod')); return; }
+    generateAbortRef.current?.abort();
+    const controller = new AbortController();
+    generateAbortRef.current = controller;
+    const boundScopeSignal = scopeSignalRef.current;
+    const onScopeAbort = () => controller.abort();
+    if (boundScopeSignal) {
+      if (boundScopeSignal.aborted) controller.abort();
+      else boundScopeSignal.addEventListener('abort', onScopeAbort, { once: true });
+    }
+    const isCurrent = () => mountedRef.current && !controller.signal.aborted && generateAbortRef.current === controller;
+
     setGenerateState('saving');
     try {
       const now = isoNow();
       const reportType = deriveReportType(periodPreset);
       const runtimeAvailable = await hasReportTextRuntime();
+      if (!isCurrent()) return;
       const data = await loadReportDomainData(activeChild.childId);
+      if (!isCurrent()) return;
       let report: ReturnType<typeof buildStructuredGrowthReport> | Awaited<ReturnType<typeof generateNarrativeReportForPeriod>> | null = null;
 
       if (runtimeAvailable) {
@@ -316,7 +386,9 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
             period: { start: bounds.start, end: bounds.end },
             data,
             reportType,
+            signal: controller.signal,
           });
+          if (!isCurrent()) return;
           report = {
             ...narrativeReport,
             reportType,
@@ -330,13 +402,16 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
             },
           };
         } catch (error) {
+          if (!isCurrent() || (error instanceof DOMException && error.name === 'AbortError')) return;
           catchLog('reports', 'action:generate-ai-report-failed', 'warn')(error);
           nimiToast.info(i18nText('Reports.page.aiFallback'));
         }
       } else {
+        if (!isCurrent()) return;
         nimiToast.info(i18nText('Reports.page.localFallback'));
       }
 
+      if (!isCurrent()) return;
       if (!report) {
         report = buildStructuredGrowthReport({
           child: activeChild,
@@ -351,15 +426,26 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
           reminderStates: data.reminderStates,
         });
       }
+      if (!isCurrent()) return;
       const reportId = ulid();
       await insertGrowthReport({ reportId, childId: activeChild.childId, reportType: report.reportType, periodStart: report.periodStart, periodEnd: report.periodEnd, ageMonthsStart: report.ageMonthsStart, ageMonthsEnd: report.ageMonthsEnd, content: JSON.stringify(report.content), generatedAt: now, now });
-      setReports(requireValidPersistedReports(activeChild.createdAt, await getGrowthReports(activeChild.childId))); setSelectedReportId(reportId); setShowAdvanced(false); setGenerateState('idle');
+      if (!isCurrent()) return;
+      const refreshed = requireValidPersistedReports(activeChild.createdAt, await getGrowthReports(activeChild.childId));
+      if (!isCurrent()) return;
+      setReports(refreshed); setSelectedReportId(reportId); setShowAdvanced(false); setGenerateState('idle');
       nimiToast.success(i18nText('Reports.page.generateSuccess'));
-      setTimeout(() => { if (typeof viewerRef.current?.scrollIntoView === 'function') viewerRef.current.scrollIntoView({ behavior: 'smooth' }); }, 100);
+      setTimeout(() => { if (mountedRef.current && typeof viewerRef.current?.scrollIntoView === 'function') viewerRef.current.scrollIntoView({ behavior: 'smooth' }); }, 100);
     } catch (error) {
+      if (!isCurrent() || (error instanceof DOMException && error.name === 'AbortError')) return;
       catchLog('reports', 'action:generate-report-failed')(error);
       setGenerateState('error');
       nimiToast.danger(i18nText('Reports.page.generateFailed'));
+    } finally {
+      boundScopeSignal?.removeEventListener('abort', onScopeAbort);
+      if (generateAbortRef.current === controller) {
+        generateAbortRef.current = null;
+        if (mountedRef.current) setGenerateState((prev) => (prev === 'saving' ? 'idle' : prev));
+      }
     }
   };
 
@@ -390,7 +476,7 @@ function ReportsChildPage({ child }: { child: ChildProfile }) {
             busy={refreshingIds.size > 0}
             onRefreshLatest={() => { if (selectedReport) void handleRefreshOne(selectedReport); }}
             onRefreshAll={() => void handleRefreshAll()}
-            onStop={() => { batchStopRef.current = true; }}
+            onStop={() => { batchStopRef.current = true; batchAbortRef.current?.abort(); }}
           />
         )}
 

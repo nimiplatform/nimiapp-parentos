@@ -371,7 +371,9 @@ export default function AdvisorPage() {
     activeConvIdRef.current = convId;
     setMessages([]);
     setTurnFailure(null);
-    setConversations(await getConversations(child.childId));
+    const updatedConversations = await getConversations(child.childId);
+    if (activeChildIdRef.current !== child.childId || activeConvIdRef.current !== convId) return;
+    setConversations(updatedConversations);
     await startTurn({ conversationId: convId, question: params.question, retryOf: null });
   };
 
@@ -379,6 +381,7 @@ export default function AdvisorPage() {
   // child's conversation or in-flight request may stay on screen.
   useEffect(() => {
     cancelActiveTurn();
+    suggestionsAbortRef.current?.abort();
     activeConvIdRef.current = null;
     setMessages([]);
     setTurnFailure(null);
@@ -405,7 +408,10 @@ export default function AdvisorPage() {
 
   useEffect(() => {
     if (!scope) return;
-    const cancel = () => cancelActiveTurn();
+    const cancel = () => {
+      cancelActiveTurn();
+      suggestionsAbortRef.current?.abort();
+    };
     scope.signal.addEventListener('abort', cancel, { once: true });
     return () => scope.signal.removeEventListener('abort', cancel);
   }, [scope, cancelActiveTurn]);
@@ -479,6 +485,7 @@ export default function AdvisorPage() {
         setSuggestionsState('error');
       }
     })().catch((err) => {
+      if (activeConvIdRef.current !== convId || activeChildIdRef.current !== child.childId) return;
       catchLog('advisor', 'action:build-opening-facts-failed')(err);
       setSuggestionsState('error');
     });
@@ -558,7 +565,9 @@ export default function AdvisorPage() {
       setMessages([]);
       setTurnFailure(null);
       setRecordRoute(null);
-      setConversations(await getConversations(child.childId));
+      const updatedConversations = await getConversations(child.childId);
+      if (activeChildIdRef.current !== child.childId || activeConvIdRef.current !== convId) return;
+      setConversations(updatedConversations);
     } catch (err) {
       catchLog('advisor', 'action:create-conversation-failed')(err);
     }

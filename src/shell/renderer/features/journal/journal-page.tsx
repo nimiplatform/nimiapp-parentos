@@ -1,3 +1,4 @@
+import { useParentOSScope } from '../../infra/parentos-nimi-client.js';
 import { useParentOSWebView } from '../../infra/web-workspace.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NimiText } from '@nimiplatform/kit/ui';
@@ -59,6 +60,7 @@ import { i18nText } from '../../i18n/index.js';
 
 
 export default function JournalPage() {
+  const scope = useParentOSScope();
   const runtimeAvailable = useParentOSWebView()?.scope !== null;
   const owner = useParentOSNavigation(), navigate = owner.open, position = useParentOSPosition();
   const journalPosition = position.id === '/journal' ? position : null;
@@ -107,6 +109,11 @@ export default function JournalPage() {
   const [savingKeepsakePrompt, setSavingKeepsakePrompt] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const recorderSessionRef = useRef<VoiceRecordingSession | null>(null);
+  const transcribeAbortRef = useRef<AbortController | null>(null);
+  const voiceGenerationRef = useRef(0);
+  const mountedRef = useRef(true);
+  const activeChildIdRef = useRef<string | null>(activeChildId);
+  activeChildIdRef.current = activeChildId;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const draftAutosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousChildIdRef = useRef<string | null>(null);
@@ -190,17 +197,41 @@ export default function JournalPage() {
   /* ── Effects ── */
 
   useEffect(() => {
+    setEntries([]);
     if (!activeChildId) return;
-    getJournalEntries(activeChildId, 50).then(setEntries).catch(catchLog('journal', 'action:load-journal-entries-failed'));
+    let active = true;
+    getJournalEntries(activeChildId, 50)
+      .then((rows) => { if (active) setEntries(rows); })
+      .catch(catchLog('journal', 'action:load-journal-entries-failed'));
+    return () => { active = false; };
   }, [activeChildId]);
 
   useEffect(() => {
     setSelectedRecorderId(child?.recorderProfiles?.[0]?.id ?? null);
   }, [child?.childId, child?.recorderProfiles]);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      voiceGenerationRef.current += 1;
+      transcribeAbortRef.current?.abort();
+      transcribeAbortRef.current = null;
+      recorderSessionRef.current?.cancel();
+      recorderSessionRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!scope) return;
+    const onScopeAbort = () => {
+      transcribeAbortRef.current?.abort();
+    };
+    scope.signal.addEventListener('abort', onScopeAbort, { once: true });
+    return () => scope.signal.removeEventListener('abort', onScopeAbort);
+  }, [scope]);
+
   useEffect(() => () => {
-    recorderSessionRef.current?.cancel();
-    recorderSessionRef.current = null;
     revokeVoicePreviewUrl(voiceDraft.previewUrl);
   }, [voiceDraft.previewUrl]);
 
@@ -236,28 +267,30 @@ export default function JournalPage() {
 
     if (prevChildId !== nextChildId) {
       previousChildIdRef.current = nextChildId;
-      if (!editingEntryId) {
-        setCaptureMode('text');
-        setTextContent('');
-        setSelectedDimension(null);
-        setSelectedTags([]);
-        setSelectedRecorderId(child?.recorderProfiles?.[0]?.id ?? null);
-        setEditingEntryId(null);
-        setKeepsake(false);
-        setKeepsakeTitle('');
-        setKeepsakeReason(null);
-        setMoodTag(null);
-        setSubjectiveNotes('');
-        setRecordedAt(null);
-        setSubmitError(null);
-        recorderSessionRef.current?.cancel();
-        recorderSessionRef.current = null;
-        setVoiceDraft((prev) => { revokeVoicePreviewUrl(prev.previewUrl); return EMPTY_VOICE_DRAFT; });
-        setPhotoDrafts((prev) => {
-          for (const draft of prev) URL.revokeObjectURL(draft.previewUrl);
-          return [];
-        });
-      }
+      voiceGenerationRef.current += 1;
+      transcribeAbortRef.current?.abort();
+      transcribeAbortRef.current = null;
+      recorderSessionRef.current?.cancel();
+      recorderSessionRef.current = null;
+      setShowSaveModal(false);
+      setCaptureMode('text');
+      setTextContent('');
+      setSelectedDimension(null);
+      setSelectedTags([]);
+      setSelectedRecorderId(child?.recorderProfiles?.[0]?.id ?? null);
+      setEditingEntryId(null);
+      setKeepsake(false);
+      setKeepsakeTitle('');
+      setKeepsakeReason(null);
+      setMoodTag(null);
+      setSubjectiveNotes('');
+      setRecordedAt(null);
+      setSubmitError(null);
+      setVoiceDraft((prev) => { revokeVoicePreviewUrl(prev.previewUrl); return EMPTY_VOICE_DRAFT; });
+      setPhotoDrafts((prev) => {
+        for (const draft of prev) URL.revokeObjectURL(draft.previewUrl);
+        return [];
+      });
     }
 
     if (!nextChildId || editingEntryId) {
@@ -416,6 +449,9 @@ export default function JournalPage() {
   };
 
   const clearVoiceDraft = () => {
+    voiceGenerationRef.current += 1;
+    transcribeAbortRef.current?.abort();
+    transcribeAbortRef.current = null;
     recorderSessionRef.current?.cancel();
     recorderSessionRef.current = null;
     setVoiceDraft((prev) => { revokeVoicePreviewUrl(prev.previewUrl); return EMPTY_VOICE_DRAFT; });
@@ -553,6 +589,10 @@ export default function JournalPage() {
     recordedAt,
     reminder: journalPosition?.reminder,
     recorderSessionRef,
+    transcribeAbortRef,
+    voiceGenerationRef,
+    mountedRef,
+    activeChildIdRef,
     skipLocalDraftPersistRef,
     setSubmitError,
     setSaving,

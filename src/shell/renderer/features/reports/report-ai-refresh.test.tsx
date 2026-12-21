@@ -16,9 +16,10 @@ type StoredReport = {
 const reportStore: StoredReport[] = [];
 
 const {
-  getGrowthReportsMock, updateGrowthReportContentMock, hasCapabilityMock, generateNarrativeMock,
+  getGrowthReportsMock, insertGrowthReportMock, updateGrowthReportContentMock, hasCapabilityMock, generateNarrativeMock,
 } = vi.hoisted(() => ({
   getGrowthReportsMock: vi.fn(async (childId: string) => reportStore.filter((row) => row.childId === childId).sort((l, r) => r.periodStart.localeCompare(l.periodStart))),
+  insertGrowthReportMock: vi.fn(async () => undefined),
   updateGrowthReportContentMock: vi.fn(async (params: { reportId: string; content: string; now: string }) => {
     const row = reportStore.find((item) => item.reportId === params.reportId);
     if (row) row.content = params.content;
@@ -29,7 +30,7 @@ const {
 
 vi.mock('../../bridge/sqlite-bridge.js', () => ({
   getGrowthReports: getGrowthReportsMock,
-  insertGrowthReport: vi.fn(),
+  insertGrowthReport: insertGrowthReportMock,
   updateGrowthReportContent: updateGrowthReportContentMock,
   getMeasurements: vi.fn().mockResolvedValue([]),
   getMilestoneRecords: vi.fn().mockResolvedValue([]),
@@ -83,7 +84,9 @@ describe('report AI refresh', () => {
   let firstCycle: ReturnType<typeof getRollingReportPeriod>;
 
   beforeEach(() => {
+    shell.scope = { signal: new AbortController().signal };
     reportStore.length = 0;
+    insertGrowthReportMock.mockClear();
     updateGrowthReportContentMock.mockClear();
     generateNarrativeMock.mockReset();
     hasCapabilityMock.mockResolvedValue(true);
@@ -218,5 +221,62 @@ describe('report AI refresh', () => {
     await waitFor(() => expect(updateGrowthReportContentMock).toHaveBeenCalledOnce());
     expect(updateGrowthReportContentMock.mock.calls[0]?.[0]?.reportId).toBe('report-custom');
     expect(JSON.parse(reportStore.find((row) => row.reportId === 'report-1')!.content).version).toBe(1);
+  });
+
+  it('aborts in-flight report rewrite and skips persistence when the Nimi session scope is invalidated', async () => {
+    const scopeController = new AbortController();
+    shell.scope = { signal: scopeController.signal };
+
+    let capturedSignal: AbortSignal | undefined;
+    let finish!: (value: { content: ReturnType<typeof narrativeContent> }) => void;
+    generateNarrativeMock.mockImplementation((input: { signal?: AbortSignal }) => {
+      capturedSignal = input.signal;
+      return new Promise((resolve) => { finish = resolve; });
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '用 AI 重写本期报告' }));
+    await waitFor(() => expect(generateNarrativeMock).toHaveBeenCalledTimes(1));
+    expect(capturedSignal?.aborted).toBe(false);
+
+    act(() => {
+      scopeController.abort();
+    });
+    expect(capturedSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      finish({ content: narrativeContent() });
+    });
+
+    expect(updateGrowthReportContentMock).not.toHaveBeenCalled();
+    expect(JSON.parse(reportStore[0]!.content).version).toBe(1);
+  });
+
+  it('aborts custom report generation on child switch and does not insert a fallback report', async () => {
+    let capturedSignal: AbortSignal | undefined;
+    let rejectGen!: (error: unknown) => void;
+    generateNarrativeMock.mockImplementation((input: { signal?: AbortSignal }) => {
+      capturedSignal = input.signal;
+      return new Promise((_resolve, reject) => { rejectGen = reject; });
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '高级选项' }));
+    fireEvent.click(await screen.findByRole('button', { name: '生成综合报告' }));
+    await waitFor(() => expect(generateNarrativeMock).toHaveBeenCalledTimes(1));
+    expect(capturedSignal?.aborted).toBe(false);
+
+    const first = useAppStore.getState().children[0]!;
+    act(() => useAppStore.setState({
+      activeChildId: 'child-2',
+      children: [first, { ...first, childId: 'child-2', displayName: 'Nana', createdAt: new Date().toISOString() }],
+    }));
+    expect(capturedSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      rejectGen(new DOMException('The operation was aborted.', 'AbortError'));
+    });
+
+    expect(insertGrowthReportMock).not.toHaveBeenCalled();
   });
 });

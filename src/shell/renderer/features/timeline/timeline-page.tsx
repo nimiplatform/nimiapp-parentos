@@ -71,11 +71,13 @@ export default function TimelinePage() {
 
   useEffect(() => {
     if (!child || loading || !pageWorkAllowed) return;
+    let active = true;
     autoGenerateMonthlyReport(child)
       .then((id) => {
-        if (id) void reload();
+        if (active && id) void reload();
       })
       .catch(catchLog('timeline', 'action:auto-generate-monthly-report-failed', 'warn'));
+    return () => { active = false; };
   }, [child, loading, reload, pageWorkAllowed]);
 
   if (!child) {

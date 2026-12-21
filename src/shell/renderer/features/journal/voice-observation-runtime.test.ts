@@ -133,7 +133,31 @@ describe('voice observation runtime (Nimi App Access Scenario Job STT)', () => {
     expect(runRuntimeSpeechTranscribeMock).toHaveBeenCalledWith(expect.objectContaining({
       mimeType: 'audio/wav',
       inputs: [{ role: 'source', mediaKind: 'audio', ref: { artifactId: 'prepared-wav' } }],
+      signal,
     }));
+  });
+
+  it('aborts before dispatch or when cancelled mid-transcription', async () => {
+    const preAborted = new AbortController();
+    preAborted.abort();
+    await expect(transcribeVoiceObservation({
+      audioBlob: new Blob(['audio-bytes'], { type: 'audio/webm' }),
+      mimeType: 'audio/webm',
+      signal: preAborted.signal,
+    })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(uploadStreamMock).not.toHaveBeenCalled();
+    expect(runRuntimeSpeechTranscribeMock).not.toHaveBeenCalled();
+
+    const midCancel = new AbortController();
+    runRuntimeSpeechTranscribeMock.mockImplementationOnce(async () => {
+      midCancel.abort();
+      return { ok: true, output: { text: 'stale transcript' } };
+    });
+    await expect(transcribeVoiceObservation({
+      audioBlob: new Blob(['audio-bytes'], { type: 'audio/webm' }),
+      mimeType: 'audio/webm',
+      signal: midCancel.signal,
+    })).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('rejects digital silence before submitting a transcription job', async () => {

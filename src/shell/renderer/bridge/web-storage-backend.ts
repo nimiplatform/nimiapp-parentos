@@ -605,8 +605,9 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
         await mutate((draft) => {
           cascadeDeleteChild(draft, childId);
         });
-        const { scope } = requireScope();
+        const { scope, epoch } = requireScope();
         for (const relativePath of assetPaths) {
+          if (epoch !== connectionEpoch || activeScope !== scope || scope.signal.aborted) break;
           revokeMediaUrl(`${WEB_ASSET_PREFIX}${relativePath}`);
           await scope.assets.remove(relativePath).catch(() => undefined);
         }
@@ -2166,8 +2167,9 @@ export function createParentOSWebStorageController(): ParentOSWebStorageControll
         if (!row || !row.filePath.startsWith(WEB_ASSET_PREFIX)) {
           throw new Error(`Orthodontic photo not found: ${attachmentId}`);
         }
-        const { scope } = requireScope();
+        const { scope, epoch } = requireScope();
         const { bytes } = await readAssetBytes(scope.assets, row.filePath.slice(WEB_ASSET_PREFIX.length));
+        assertEpochCurrent(scope, epoch);
         return encodeBase64(bytes) as T;
       }
       case 'delete_orthodontic_photo_session': {

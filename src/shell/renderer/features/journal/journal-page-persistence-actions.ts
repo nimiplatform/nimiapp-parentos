@@ -11,6 +11,7 @@ import { deleteJournalVoiceAudio, saveJournalVoiceAudio } from '../../bridge/jou
 import { deleteJournalPhoto, saveJournalPhoto } from '../../bridge/journal-photo-bridge.js';
 import { isoNow, ulid } from '../../bridge/ulid.js';
 import {
+  revokeVoicePreviewUrl,
   startVoiceRecording,
   type VoiceRecordingSession,
 } from './voice-observation-recorder.js';
@@ -62,6 +63,10 @@ export function createJournalPersistenceActions(input: {
   recordedAt: string | null;
   reminder?: import('../../app-shell/navigation-destinations.js').ReminderReference;
   recorderSessionRef: MutableRefObject<VoiceRecordingSession | null>;
+  transcribeAbortRef: MutableRefObject<AbortController | null>;
+  voiceGenerationRef: MutableRefObject<number>;
+  mountedRef: MutableRefObject<boolean>;
+  activeChildIdRef: MutableRefObject<string | null>;
   skipLocalDraftPersistRef: MutableRefObject<boolean>;
   setSubmitError: SetOptionalString;
   setSaving: (value: boolean) => void;
@@ -440,8 +445,19 @@ export function createJournalPersistenceActions(input: {
   const handleStartRecording = async () => {
     input.setSubmitError(null);
     input.clearVoiceDraft();
+    const token = input.voiceGenerationRef.current;
+    const targetChildId = input.childId;
     try {
-      input.recorderSessionRef.current = await startVoiceRecording();
+      const session = await startVoiceRecording();
+      if (
+        !input.mountedRef.current
+        || input.voiceGenerationRef.current !== token
+        || input.activeChildIdRef.current !== targetChildId
+      ) {
+        session.cancel();
+        return;
+      }
+      input.recorderSessionRef.current = session;
       input.setVoiceDraft({
         status: 'recording',
         blob: null,
@@ -453,6 +469,13 @@ export function createJournalPersistenceActions(input: {
         durationMs: 0,
       });
     } catch {
+      if (
+        !input.mountedRef.current
+        || input.voiceGenerationRef.current !== token
+        || input.activeChildIdRef.current !== targetChildId
+      ) {
+        return;
+      }
       input.setVoiceDraft({
         ...EMPTY_VOICE_DRAFT,
         status: 'transcription-failed',
@@ -466,10 +489,22 @@ export function createJournalPersistenceActions(input: {
     if (!session) {
       return;
     }
+    const token = input.voiceGenerationRef.current;
+    const targetChildId = input.childId;
     input.setSubmitError(null);
     try {
       const result = await session.stop();
-      input.recorderSessionRef.current = null;
+      if (input.recorderSessionRef.current === session) {
+        input.recorderSessionRef.current = null;
+      }
+      if (
+        !input.mountedRef.current
+        || input.voiceGenerationRef.current !== token
+        || input.activeChildIdRef.current !== targetChildId
+      ) {
+        revokeVoicePreviewUrl(result.previewUrl);
+        return;
+      }
       input.setVoiceDraft({
         status: 'ready',
         blob: result.blob,
@@ -481,7 +516,16 @@ export function createJournalPersistenceActions(input: {
         durationMs: result.durationMs,
       });
     } catch {
-      input.recorderSessionRef.current = null;
+      if (input.recorderSessionRef.current === session) {
+        input.recorderSessionRef.current = null;
+      }
+      if (
+        !input.mountedRef.current
+        || input.voiceGenerationRef.current !== token
+        || input.activeChildIdRef.current !== targetChildId
+      ) {
+        return;
+      }
       input.setVoiceDraft({
         ...EMPTY_VOICE_DRAFT,
         status: 'transcription-failed',
@@ -495,13 +539,34 @@ export function createJournalPersistenceActions(input: {
     if (!blob || !mimeType) {
       return;
     }
+    input.transcribeAbortRef.current?.abort();
+    const controller = new AbortController();
+    input.transcribeAbortRef.current = controller;
+    const token = input.voiceGenerationRef.current;
+    const targetChildId = input.childId;
+    const isCurrent = () => input.mountedRef.current
+      && input.voiceGenerationRef.current === token
+      && input.activeChildIdRef.current === targetChildId;
+
     input.setSubmitError(null);
     input.setVoiceDraft((current) => ({ ...current, status: 'transcribing', error: null }));
     try {
       const result = await transcribeVoiceObservation({
         audioBlob: blob,
         mimeType,
+        signal: controller.signal,
       });
+      if (!isCurrent()) {
+        return;
+      }
+      if (controller.signal.aborted) {
+        input.setVoiceDraft((current) => current.blob !== blob ? current : ({
+          ...current,
+          status: current.transcript.trim().length > 0 ? 'transcribed' : 'ready',
+          error: null,
+        }));
+        return;
+      }
       input.setVoiceDraft((current) => current.blob !== blob ? current : ({
         ...current,
         status: 'transcribed',
@@ -509,6 +574,17 @@ export function createJournalPersistenceActions(input: {
         error: null,
       }));
     } catch (error) {
+      if (!isCurrent()) {
+        return;
+      }
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+        input.setVoiceDraft((current) => current.blob !== blob ? current : ({
+          ...current,
+          status: current.transcript.trim().length > 0 ? 'transcribed' : 'ready',
+          error: null,
+        }));
+        return;
+      }
       input.setVoiceDraft((current) => current.blob !== blob ? current : ({
         ...current,
         status: 'transcription-failed',
@@ -517,6 +593,10 @@ export function createJournalPersistenceActions(input: {
           ? 'Journal.error.recordingSilent'
           : 'Journal.error.transcriptionFailed'),
       }));
+    } finally {
+      if (input.transcribeAbortRef.current === controller) {
+        input.transcribeAbortRef.current = null;
+      }
     }
   };
 

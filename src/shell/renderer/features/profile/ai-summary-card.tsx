@@ -7,13 +7,14 @@ import { Button, Surface } from '@nimiplatform/kit/ui';
  * When the summary cannot run, shows the typed cause with its recovery
  * (AI settings for configuration problems, retry for transient failures).
  */
-import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { openParentosModel } from '../settings/use-ai-slot.js';
 import { useParentOSPageWorkAllowed } from '../../app-shell/app-navigation.js';
 import { ArrowRight, RotateCw } from 'lucide-react';
 import { getAppSetting, setAppSetting } from '../../bridge/sqlite-bridge.js';
 import { isoNow } from '../../bridge/ulid.js';
 import { filterAIResponse } from '../../engine/ai-safety-filter.js';
+import { useParentOSScope } from '../../infra/parentos-nimi-client.js';
 import {
   runParentosTextGenerate,
 } from '../settings/parentos-ai-runtime.js';
@@ -199,102 +200,181 @@ function AISummarySurface({ compact = false, children }: { compact?: boolean; ch
 export function AISummaryCard(props: AISummaryCardProps) {
   const { domain, childId, dataContext, childName, ageLabel, gender } = props;
   const pageWorkAllowed = useParentOSPageWorkAllowed();
+  const scope = useParentOSScope();
   const [summary, setSummary] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [unavailableReason, setUnavailableReason] = useState<AISummaryUnavailableReason | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+  const scopeSignalRef = useRef<AbortSignal | null>(scope?.signal ?? null);
+  scopeSignalRef.current = scope?.signal ?? null;
+
+  const cancelInFlight = useCallback(() => {
+    requestIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cancelInFlight();
+    };
+  }, [cancelInFlight]);
+
+  useEffect(() => {
+    if (!scope) return;
+    const onScopeAbort = () => {
+      cancelInFlight();
+      if (mountedRef.current) setLoading(false);
+    };
+    scope.signal.addEventListener('abort', onScopeAbort, { once: true });
+    return () => scope.signal.removeEventListener('abort', onScopeAbort);
+  }, [scope, cancelInFlight]);
+
+  useEffect(() => {
+    cancelInFlight();
+    setSummary(null);
+    setUnavailableReason(null);
+    setLoading(false);
+  }, [childId, domain, cancelInFlight]);
 
   const generate = useCallback(async (skipCache = false) => {
+    cancelInFlight();
     if (!dataContext) return; // no data to analyze
+
+    const requestId = ++requestIdRef.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const boundScopeSignal = scopeSignalRef.current;
+    const onBoundScopeAbort = () => controller.abort();
+    if (boundScopeSignal) {
+      if (boundScopeSignal.aborted) {
+        controller.abort();
+      } else {
+        boundScopeSignal.addEventListener('abort', onBoundScopeAbort, { once: true });
+      }
+    }
+
+    const isCurrent = () => mountedRef.current
+      && requestIdRef.current === requestId
+      && !controller.signal.aborted;
 
     const dataHash = hashDataContext(dataContext);
 
-    // Check cache first
-    if (!skipCache) {
-      try {
-        const cached = await getAppSetting(cacheKey(childId, domain));
-        if (cached) {
-          try {
-            const parsed = JSON.parse(cached) as { text: string; ts: string; dataHash?: string };
-            const withinTtl = Date.now() - new Date(parsed.ts).getTime() < CACHE_TTL_MS;
-            // Reuse the cache only when it is fresh AND derived from the same
-            // data; a new measurement changes the hash and forces a regen.
-            if (withinTtl && parsed.dataHash === dataHash) {
-              setSummary(parsed.text);
-              return;
-            }
-          } catch { /* stale cache, regenerate */ }
-        }
-      } catch { /* bridge unavailable */ }
-    }
-
-    if (!skipCache && !pageWorkAllowed) return;
-    setLoading(true);
-    setUnavailableReason(null);
     try {
-      const surfaceId = `parentos.profile.summary.${domain}` as const;
-      // Prompt asks for 2-4 sentence Chinese summary (~80-200 tokens). The
-      // user's global text.generate maxTokens can be set very low in AI
-      // settings, which would starve this surface and produce a mid-sentence
-      // cutoff. Enforce a floor so the summary always has room to complete,
-      // and auto-retry with a larger budget if the first attempt is cut off.
-      const SUMMARY_MIN_MAX_TOKENS = 512;
-      const SUMMARY_RETRY_MAX_TOKENS = 1536;
-      const runGenerate = async (budget: number) => {
-        const result = await runParentosTextGenerate({
-          surfaceId,
-          messages: [{ role: 'user', content: [{ type: 'text', text: buildPrompt({ domain, childId, dataContext, childName, ageLabel, gender }) }] }],
-          defaults: { temperature: 0.3, maxTokens: budget },
-        });
-        if (!result.ok) {
-          // Carry the typed reasonCode so the card can show the matching recovery.
-          throw Object.assign(new Error(result.error.message), { reasonCode: result.error.reasonCode });
-        }
-        return {
-          text: result.text,
-          finishReason: result.finishReason,
-        };
-      };
-
-      const firstBudget = SUMMARY_MIN_MAX_TOKENS;
-      let output = await runGenerate(firstBudget);
-      // If the model hit the token cap or text looks mid-sentence, retry
-      // once with a much larger budget so low global settings can't starve
-      // this surface.
-      if (output.finishReason === 'length' || looksTruncated(output.text)) {
-        const retryBudget = Math.max(firstBudget * 2, SUMMARY_RETRY_MAX_TOKENS);
+      // Check cache first
+      if (!skipCache) {
         try {
-          const retry = await runGenerate(retryBudget);
-          if (retry.text && retry.text.trim()) {
-            output = retry;
+          const cached = await getAppSetting(cacheKey(childId, domain));
+          if (!isCurrent()) return;
+          if (cached) {
+            try {
+              const parsed = JSON.parse(cached) as { text: string; ts: string; dataHash?: string };
+              const withinTtl = Date.now() - new Date(parsed.ts).getTime() < CACHE_TTL_MS;
+              // Reuse the cache only when it is fresh AND derived from the same
+              // data; a new measurement changes the hash and forces a regen.
+              if (withinTtl && parsed.dataHash === dataHash) {
+                setSummary(parsed.text);
+                return;
+              }
+            } catch { /* stale cache, regenerate */ }
           }
-        } catch { /* retry failed, fall through with first attempt */ }
+        } catch { /* bridge unavailable */ }
       }
 
-      const filtered = filterAIResponse(output.text);
-      const wasTruncated = output.finishReason === 'length' || looksTruncated(output.text);
-      const baseText = filtered.safe ? filtered.filtered : i18nText('AISummary.safeFallback');
-      // Tag visibly-truncated output so the user isn't left staring at a
-      // mid-sentence summary with no indication of what happened.
-      const text = filtered.safe && wasTruncated
-        ? `${baseText.replace(/[，、\s]+$/u, '')}…${i18nText('AISummary.truncatedSuffix')}`
-        : baseText;
-      setSummary(text);
+      if (!isCurrent()) return;
+      if (!skipCache && !pageWorkAllowed) return;
+      setLoading(true);
+      setUnavailableReason(null);
+      try {
+        const surfaceId = `parentos.profile.summary.${domain}` as const;
+        // Prompt asks for 2-4 sentence Chinese summary (~80-200 tokens). The
+        // user's global text.generate maxTokens can be set very low in AI
+        // settings, which would starve this surface and produce a mid-sentence
+        // cutoff. Enforce a floor so the summary always has room to complete,
+        // and auto-retry with a larger budget if the first attempt is cut off.
+        const SUMMARY_MIN_MAX_TOKENS = 512;
+        const SUMMARY_RETRY_MAX_TOKENS = 1536;
+        const runGenerate = async (budget: number) => {
+          const result = await runParentosTextGenerate({
+            surfaceId,
+            messages: [{ role: 'user', content: [{ type: 'text', text: buildPrompt({ domain, childId, dataContext, childName, ageLabel, gender }) }] }],
+            defaults: { temperature: 0.3, maxTokens: budget },
+            signal: controller.signal,
+          });
+          if (!result.ok) {
+            // Carry the typed reasonCode so the card can show the matching recovery.
+            throw Object.assign(new Error(result.error.message), { reasonCode: result.error.reasonCode });
+          }
+          return {
+            text: result.text,
+            finishReason: result.finishReason,
+          };
+        };
 
-      // Never cache a truncated response: it would pin the mid-sentence
-      // summary for 24h.
-      if (!wasTruncated) {
-        try {
-          await setAppSetting(cacheKey(childId, domain), JSON.stringify({ text, ts: isoNow(), dataHash }), isoNow());
-        } catch { /* cache write failure is non-critical */ }
+        const firstBudget = SUMMARY_MIN_MAX_TOKENS;
+        let output = await runGenerate(firstBudget);
+        if (!isCurrent()) return;
+        // If the model hit the token cap or text looks mid-sentence, retry
+        // once with a much larger budget so low global settings can't starve
+        // this surface.
+        if (output.finishReason === 'length' || looksTruncated(output.text)) {
+          const retryBudget = Math.max(firstBudget * 2, SUMMARY_RETRY_MAX_TOKENS);
+          try {
+            const retry = await runGenerate(retryBudget);
+            if (!isCurrent()) return;
+            if (retry.text && retry.text.trim()) {
+              output = retry;
+            }
+          } catch (retryError) {
+            if (retryError instanceof DOMException && retryError.name === 'AbortError') throw retryError;
+            if (!isCurrent()) return;
+            /* retry failed, fall through with first attempt */
+          }
+        }
+        if (!isCurrent()) return;
+
+        const filtered = filterAIResponse(output.text);
+        const wasTruncated = output.finishReason === 'length' || looksTruncated(output.text);
+        const baseText = filtered.safe ? filtered.filtered : i18nText('AISummary.safeFallback');
+        // Tag visibly-truncated output so the user isn't left staring at a
+        // mid-sentence summary with no indication of what happened.
+        const text = filtered.safe && wasTruncated
+          ? `${baseText.replace(/[，、\s]+$/u, '')}…${i18nText('AISummary.truncatedSuffix')}`
+          : baseText;
+        setSummary(text);
+
+        // Never cache a truncated response: it would pin the mid-sentence
+        // summary for 24h.
+        if (!wasTruncated && isCurrent()) {
+          try {
+            await setAppSetting(cacheKey(childId, domain), JSON.stringify({ text, ts: isoNow(), dataHash }), isoNow());
+          } catch { /* cache write failure is non-critical */ }
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        if (!isCurrent()) return;
+        setUnavailableReason(unavailableReasonOf(error));
+      } finally {
+        if (mountedRef.current && requestIdRef.current === requestId) {
+          setLoading(false);
+        }
       }
-    } catch (error) {
-      setUnavailableReason(unavailableReasonOf(error));
     } finally {
-      setLoading(false);
+      boundScopeSignal?.removeEventListener('abort', onBoundScopeAbort);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
     }
-  }, [childId, domain, dataContext, childName, ageLabel, gender, pageWorkAllowed]);
+  }, [childId, domain, dataContext, childName, ageLabel, gender, pageWorkAllowed, cancelInFlight]);
 
-  useEffect(() => { void generate(); }, [generate]);
+  useEffect(() => {
+    void generate();
+    return () => { cancelInFlight(); };
+  }, [generate, cancelInFlight]);
 
   // No data at all — show a subtle hint (吉祥物以非交互形态陪伴)
   if (!dataContext) {

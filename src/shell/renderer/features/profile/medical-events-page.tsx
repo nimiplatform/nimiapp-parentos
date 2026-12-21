@@ -37,9 +37,13 @@ export default function MedicalEventsPage() {
   const historyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (activeChildId) {
-      getMedicalEvents(activeChildId).then(setEvents).catch(catchLog('medical-events', 'action:load-medical-events-failed'));
-    }
+    setEvents([]);
+    if (!activeChildId) return;
+    let active = true;
+    getMedicalEvents(activeChildId)
+      .then((rows) => { if (active) setEvents(rows); })
+      .catch(catchLog('medical-events', 'action:load-medical-events-failed'));
+    return () => { active = false; };
   }, [activeChildId]);
 
   const formState = useMedicalEventsFormState(child, events, setEvents);
