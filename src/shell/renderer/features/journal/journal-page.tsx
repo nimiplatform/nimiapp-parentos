@@ -1,6 +1,8 @@
+import { getNimiShell } from '@nimiplatform/app-shell';
+import { onDesktopSessionInvalidated } from '../../infra/desktop-session-invalidation.js';
 import { useParentOSScope } from '../../infra/parentos-nimi-client.js';
 import { useParentOSWebView } from '../../infra/web-workspace.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NimiText } from '@nimiplatform/kit/ui';
 import { useParentOSNavigation } from '../../app-shell/app-navigation.js';
 import { useParentOSPosition } from '../../app-shell/app-navigation.js';
@@ -61,7 +63,9 @@ import { i18nText } from '../../i18n/index.js';
 
 export default function JournalPage() {
   const scope = useParentOSScope();
-  const runtimeAvailable = useParentOSWebView()?.scope !== null;
+  const webView = useParentOSWebView();
+  const isWebWorkspace = webView !== undefined;
+  const runtimeAvailable = webView?.scope !== null;
   const owner = useParentOSNavigation(), navigate = owner.open, position = useParentOSPosition();
   const journalPosition = position.id === '/journal' ? position : null;
   const leaveRef = useRef<ParentOSLeaveGuard>(() => 'allow');
@@ -109,11 +113,17 @@ export default function JournalPage() {
   const [savingKeepsakePrompt, setSavingKeepsakePrompt] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const recorderSessionRef = useRef<VoiceRecordingSession | null>(null);
+  const recordStartAbortRef = useRef<AbortController | null>(null);
   const transcribeAbortRef = useRef<AbortController | null>(null);
   const voiceGenerationRef = useRef(0);
   const mountedRef = useRef(true);
   const activeChildIdRef = useRef<string | null>(activeChildId);
   activeChildIdRef.current = activeChildId;
+  const scopeSignalRef = useRef<AbortSignal | null>(scope?.signal ?? null);
+  scopeSignalRef.current = scope?.signal ?? null;
+  const lastAbortedScopeSignalRef = useRef<AbortSignal | null>(null);
+  const transientlyRetainedScopeSignalRef = useRef<AbortSignal | null>(null);
+  const invalidatedScopeSignalRef = useRef<AbortSignal | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const draftAutosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousChildIdRef = useRef<string | null>(null);
@@ -210,26 +220,108 @@ export default function JournalPage() {
     setSelectedRecorderId(child?.recorderProfiles?.[0]?.id ?? null);
   }, [child?.childId, child?.recorderProfiles]);
 
+  const cancelActiveVoiceWork = useCallback(() => {
+    voiceGenerationRef.current += 1;
+    recordStartAbortRef.current?.abort();
+    recordStartAbortRef.current = null;
+    transcribeAbortRef.current?.abort();
+    transcribeAbortRef.current = null;
+    recorderSessionRef.current?.cancel();
+    recorderSessionRef.current = null;
+  }, []);
+
+  const stopVoiceCaptureForInvalidation = useCallback(() => {
+    cancelActiveVoiceWork();
+    if (mountedRef.current) {
+      setVoiceDraft((prev) => {
+        if (prev === EMPTY_VOICE_DRAFT) {
+          return prev;
+        }
+        revokeVoicePreviewUrl(prev.previewUrl);
+        return EMPTY_VOICE_DRAFT;
+      });
+    }
+  }, [cancelActiveVoiceWork]);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      voiceGenerationRef.current += 1;
-      transcribeAbortRef.current?.abort();
-      transcribeAbortRef.current = null;
-      recorderSessionRef.current?.cancel();
-      recorderSessionRef.current = null;
+      cancelActiveVoiceWork();
     };
-  }, []);
+  }, [cancelActiveVoiceWork]);
+
+  useEffect(() => {
+    const onScopeChange = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        readonly scope?: unknown;
+        readonly retained?: boolean;
+      }>).detail;
+      if (!detail || detail.scope !== null) {
+        return;
+      }
+      if (detail.retained) {
+        transientlyRetainedScopeSignalRef.current = lastAbortedScopeSignalRef.current;
+        return;
+      }
+      invalidatedScopeSignalRef.current = lastAbortedScopeSignalRef.current;
+      stopVoiceCaptureForInvalidation();
+    };
+    const onRevoked = () => {
+      invalidatedScopeSignalRef.current = lastAbortedScopeSignalRef.current;
+      stopVoiceCaptureForInvalidation();
+    };
+    document.addEventListener('nimi:scope-change', onScopeChange);
+    document.addEventListener('nimi:revoked', onRevoked);
+    const stopDesktopInvalidation = onDesktopSessionInvalidated(() => {
+      stopVoiceCaptureForInvalidation();
+    });
+    return () => {
+      document.removeEventListener('nimi:scope-change', onScopeChange);
+      document.removeEventListener('nimi:revoked', onRevoked);
+      stopDesktopInvalidation();
+    };
+  }, [stopVoiceCaptureForInvalidation]);
 
   useEffect(() => {
     if (!scope) return;
+    const signal = scope.signal;
     const onScopeAbort = () => {
+      lastAbortedScopeSignalRef.current = signal;
+      if (!isWebWorkspace) {
+        invalidatedScopeSignalRef.current = signal;
+        stopVoiceCaptureForInvalidation();
+        return;
+      }
+      // On Web, always abort runtime-bound transcription immediately.
+      // A real <nimi-shell> synchronously dispatches `nimi:scope-change` right after
+      // `scope.signal` aborts with `retained: true` (transient reconnect) or
+      // `retained: false` (true invalidation). If no shell or no retained transient
+      // disconnect is observed, fail closed and stop voice recording too.
       transcribeAbortRef.current?.abort();
+      if (!getNimiShell()) {
+        invalidatedScopeSignalRef.current = signal;
+        stopVoiceCaptureForInvalidation();
+        return;
+      }
+      queueMicrotask(() => {
+        if (
+          signal.aborted
+          && transientlyRetainedScopeSignalRef.current !== signal
+          && invalidatedScopeSignalRef.current !== signal
+        ) {
+          invalidatedScopeSignalRef.current = signal;
+          stopVoiceCaptureForInvalidation();
+        }
+      });
     };
-    scope.signal.addEventListener('abort', onScopeAbort, { once: true });
-    return () => scope.signal.removeEventListener('abort', onScopeAbort);
-  }, [scope]);
+    if (signal.aborted) {
+      onScopeAbort();
+      return;
+    }
+    signal.addEventListener('abort', onScopeAbort, { once: true });
+    return () => signal.removeEventListener('abort', onScopeAbort);
+  }, [scope, isWebWorkspace, stopVoiceCaptureForInvalidation]);
 
   useEffect(() => () => {
     revokeVoicePreviewUrl(voiceDraft.previewUrl);
@@ -267,11 +359,7 @@ export default function JournalPage() {
 
     if (prevChildId !== nextChildId) {
       previousChildIdRef.current = nextChildId;
-      voiceGenerationRef.current += 1;
-      transcribeAbortRef.current?.abort();
-      transcribeAbortRef.current = null;
-      recorderSessionRef.current?.cancel();
-      recorderSessionRef.current = null;
+      cancelActiveVoiceWork();
       setShowSaveModal(false);
       setCaptureMode('text');
       setTextContent('');
@@ -449,11 +537,7 @@ export default function JournalPage() {
   };
 
   const clearVoiceDraft = () => {
-    voiceGenerationRef.current += 1;
-    transcribeAbortRef.current?.abort();
-    transcribeAbortRef.current = null;
-    recorderSessionRef.current?.cancel();
-    recorderSessionRef.current = null;
+    cancelActiveVoiceWork();
     setVoiceDraft((prev) => { revokeVoicePreviewUrl(prev.previewUrl); return EMPTY_VOICE_DRAFT; });
   };
 
@@ -589,10 +673,13 @@ export default function JournalPage() {
     recordedAt,
     reminder: journalPosition?.reminder,
     recorderSessionRef,
+    recordStartAbortRef,
     transcribeAbortRef,
     voiceGenerationRef,
     mountedRef,
     activeChildIdRef,
+    scopeSignalRef,
+    isWebWorkspace,
     skipLocalDraftPersistRef,
     setSubmitError,
     setSaving,

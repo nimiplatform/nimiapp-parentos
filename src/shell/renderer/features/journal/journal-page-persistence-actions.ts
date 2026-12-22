@@ -1,4 +1,5 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import { getNimiShell } from '@nimiplatform/app-shell';
 import {
   deleteJournalEntry,
   insertCustomTodo,
@@ -63,10 +64,13 @@ export function createJournalPersistenceActions(input: {
   recordedAt: string | null;
   reminder?: import('../../app-shell/navigation-destinations.js').ReminderReference;
   recorderSessionRef: MutableRefObject<VoiceRecordingSession | null>;
+  recordStartAbortRef: MutableRefObject<AbortController | null>;
   transcribeAbortRef: MutableRefObject<AbortController | null>;
   voiceGenerationRef: MutableRefObject<number>;
   mountedRef: MutableRefObject<boolean>;
   activeChildIdRef: MutableRefObject<string | null>;
+  scopeSignalRef?: MutableRefObject<AbortSignal | null>;
+  isWebWorkspace?: boolean;
   skipLocalDraftPersistRef: MutableRefObject<boolean>;
   setSubmitError: SetOptionalString;
   setSaving: (value: boolean) => void;
@@ -442,18 +446,36 @@ export function createJournalPersistenceActions(input: {
     }
   };
 
+  const isDesktopScopeBlocked = () => {
+    if (input.isWebWorkspace) {
+      return false;
+    }
+    const shell = getNimiShell();
+    return Boolean((shell && (!shell.scope || shell.scope.signal.aborted)) || input.scopeSignalRef?.current?.aborted);
+  };
+
   const handleStartRecording = async () => {
+    if (isDesktopScopeBlocked()) {
+      return;
+    }
     input.setSubmitError(null);
     input.clearVoiceDraft();
     const token = input.voiceGenerationRef.current;
     const targetChildId = input.childId;
+    const controller = new AbortController();
+    input.recordStartAbortRef.current = controller;
     try {
-      const session = await startVoiceRecording();
+      const session = await startVoiceRecording({ signal: controller.signal });
       if (
         !input.mountedRef.current
+        || controller.signal.aborted
         || input.voiceGenerationRef.current !== token
         || input.activeChildIdRef.current !== targetChildId
+        || isDesktopScopeBlocked()
       ) {
+        if (input.recordStartAbortRef.current === controller) {
+          input.recordStartAbortRef.current = null;
+        }
         session.cancel();
         return;
       }
@@ -469,8 +491,12 @@ export function createJournalPersistenceActions(input: {
         durationMs: 0,
       });
     } catch {
+      if (input.recordStartAbortRef.current === controller) {
+        input.recordStartAbortRef.current = null;
+      }
       if (
         !input.mountedRef.current
+        || controller.signal.aborted
         || input.voiceGenerationRef.current !== token
         || input.activeChildIdRef.current !== targetChildId
       ) {
@@ -496,6 +522,7 @@ export function createJournalPersistenceActions(input: {
       const result = await session.stop();
       if (input.recorderSessionRef.current === session) {
         input.recorderSessionRef.current = null;
+        input.recordStartAbortRef.current = null;
       }
       if (
         !input.mountedRef.current
@@ -518,6 +545,7 @@ export function createJournalPersistenceActions(input: {
     } catch {
       if (input.recorderSessionRef.current === session) {
         input.recorderSessionRef.current = null;
+        input.recordStartAbortRef.current = null;
       }
       if (
         !input.mountedRef.current

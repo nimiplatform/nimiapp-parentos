@@ -17,12 +17,30 @@ export interface VoiceRecordingSession {
   getDurationMs: () => number;
 }
 
+export interface StartVoiceRecordingOptions {
+  signal?: AbortSignal;
+}
+
 const PREFERRED_MIME_TYPES = [
   'audio/webm;codecs=opus',
   'audio/webm',
   'audio/ogg;codecs=opus',
   'audio/mp4',
 ] as const;
+
+function createVoiceRecordingAbortError(): DOMException {
+  return new DOMException('The voice recording was aborted.', 'AbortError');
+}
+
+function stopMediaStreamTracks(stream: MediaStream): void {
+  for (const track of stream.getTracks()) {
+    try {
+      track.stop();
+    } catch {
+      // Best-effort track teardown.
+    }
+  }
+}
 
 function pickRecordingMimeType() {
   if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
@@ -38,65 +56,85 @@ export function supportsVoiceRecording() {
     && typeof MediaRecorder !== 'undefined';
 }
 
-export async function startVoiceRecording(): Promise<VoiceRecordingSession> {
+async function acquireMicrophoneStream(signal?: AbortSignal): Promise<MediaStream> {
+  if (signal?.aborted) {
+    throw createVoiceRecordingAbortError();
+  }
+
+  const streamPromise = navigator.mediaDevices.getUserMedia({ audio: true });
+  if (!signal) {
+    return streamPromise;
+  }
+
+  return new Promise<MediaStream>((resolve, reject) => {
+    let settledRequest = false;
+    const onAbort = () => {
+      if (settledRequest) {
+        return;
+      }
+      settledRequest = true;
+      reject(createVoiceRecordingAbortError());
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    streamPromise.then(
+      (resolvedStream) => {
+        signal.removeEventListener('abort', onAbort);
+        if (settledRequest || signal.aborted) {
+          stopMediaStreamTracks(resolvedStream);
+          if (!settledRequest) {
+            settledRequest = true;
+            reject(createVoiceRecordingAbortError());
+          }
+          return;
+        }
+        settledRequest = true;
+        resolve(resolvedStream);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        if (settledRequest) {
+          return;
+        }
+        settledRequest = true;
+        reject(error);
+      },
+    );
+  });
+}
+
+export async function startVoiceRecording(
+  options?: StartVoiceRecordingOptions,
+): Promise<VoiceRecordingSession> {
   if (!supportsVoiceRecording()) {
     throw new Error('voice recording is unavailable in this environment');
   }
 
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const mimeType = pickRecordingMimeType();
-  const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+  const signal = options?.signal;
+  const stream = await acquireMicrophoneStream(signal);
+  if (signal?.aborted) {
+    stopMediaStreamTracks(stream);
+    throw createVoiceRecordingAbortError();
+  }
+
   const chunks: BlobPart[] = [];
   let settled = false;
-
-  // ── Live amplitude analyser (best-effort; degrades gracefully) ──
-  type AudioCtxCtor = typeof AudioContext;
-  const audioCtxCtor: AudioCtxCtor | undefined = typeof window !== 'undefined'
-    ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioCtxCtor }).webkitAudioContext)
-    : undefined;
+  let pendingStopReject: ((reason?: unknown) => void) | null = null;
   let audioCtx: AudioContext | null = null;
   let analyser: AnalyserNode | null = null;
   let analyserBuffer: Uint8Array | null = null;
-  if (audioCtxCtor) {
-    try {
-      audioCtx = new audioCtxCtor();
-      const source = audioCtx.createMediaStreamSource(stream);
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 1024;
-      analyser.smoothingTimeConstant = 0.7;
-      source.connect(analyser);
-      analyserBuffer = new Uint8Array(analyser.fftSize);
-    } catch {
-      // Fall back to zero-level UI without breaking recording.
-      audioCtx = null;
-      analyser = null;
-      analyserBuffer = null;
-    }
-  }
-
-  const startedAt = Date.now();
-  const levelSamples: number[] = [];
-  // Sample roughly every 80 ms so a 60 s recording captures ~750 points;
-  // we down-sample for the static preview waveform later.
-  const SAMPLE_INTERVAL_MS = 80;
-  const sampleTimer = window.setInterval(() => {
-    levelSamples.push(getLevel());
-  }, SAMPLE_INTERVAL_MS);
-
-  recorder.addEventListener('dataavailable', (event) => {
-    if (event.data && event.data.size > 0) {
-      chunks.push(event.data);
-    }
-  });
-
-  recorder.start();
+  let sampleTimer: number | null = null;
+  let recorder: MediaRecorder;
+  let mimeType = '';
 
   const stopTracks = () => {
-    stream.getTracks().forEach((track) => track.stop());
+    stopMediaStreamTracks(stream);
   };
 
   const teardownAnalyser = () => {
-    window.clearInterval(sampleTimer);
+    if (sampleTimer !== null) {
+      window.clearInterval(sampleTimer);
+      sampleTimer = null;
+    }
     if (audioCtx) {
       audioCtx.close().catch(() => { /* no-op */ });
       audioCtx = null;
@@ -120,15 +158,110 @@ export async function startVoiceRecording(): Promise<VoiceRecordingSession> {
     return Math.min(1, rms * 2.2);
   }
 
+  const startedAt = Date.now();
+  const levelSamples: number[] = [];
+
+  try {
+    mimeType = pickRecordingMimeType();
+    recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+    // ── Live amplitude analyser (best-effort; degrades gracefully) ──
+    type AudioCtxCtor = typeof AudioContext;
+    const audioCtxCtor: AudioCtxCtor | undefined = typeof window !== 'undefined'
+      ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioCtxCtor }).webkitAudioContext)
+      : undefined;
+    if (audioCtxCtor) {
+      try {
+        audioCtx = new audioCtxCtor();
+        const source = audioCtx.createMediaStreamSource(stream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        analyser.smoothingTimeConstant = 0.7;
+        source.connect(analyser);
+        analyserBuffer = new Uint8Array(analyser.fftSize);
+      } catch {
+        // Fall back to zero-level UI without breaking recording.
+        if (audioCtx) {
+          audioCtx.close().catch(() => { /* no-op */ });
+          audioCtx = null;
+        }
+        analyser = null;
+        analyserBuffer = null;
+      }
+    }
+
+    // Sample roughly every 80 ms so a 60 s recording captures ~750 points;
+    // we down-sample for the static preview waveform later.
+    const SAMPLE_INTERVAL_MS = 80;
+    sampleTimer = window.setInterval(() => {
+      levelSamples.push(getLevel());
+    }, SAMPLE_INTERVAL_MS);
+
+    recorder.addEventListener('dataavailable', (event) => {
+      if (event.data && event.data.size > 0) {
+        chunks.push(event.data);
+      }
+    });
+
+    recorder.start();
+  } catch (error) {
+    teardownAnalyser();
+    stopTracks();
+    throw error;
+  }
+
+  const onSignalAbort = () => {
+    cancel();
+  };
+
+  const detachSignalAbort = () => {
+    signal?.removeEventListener('abort', onSignalAbort);
+  };
+
+  const cancel = () => {
+    if (settled) {
+      return;
+    }
+    settled = true;
+    detachSignalAbort();
+    teardownAnalyser();
+    try {
+      if (recorder.state !== 'inactive') {
+        recorder.stop();
+      }
+    } catch {
+      // Best-effort recorder stop; still stop all media tracks below.
+    }
+    stopTracks();
+    const rejectStop = pendingStopReject;
+    pendingStopReject = null;
+    rejectStop?.(createVoiceRecordingAbortError());
+  };
+
+  if (signal) {
+    if (signal.aborted) {
+      cancel();
+      throw createVoiceRecordingAbortError();
+    }
+    signal.addEventListener('abort', onSignalAbort, { once: true });
+  }
+
   return {
     getLevel,
     getDurationMs: () => Date.now() - startedAt,
     stop: () => new Promise<VoiceRecordingResult>((resolve, reject) => {
+      if (settled) {
+        reject(createVoiceRecordingAbortError());
+        return;
+      }
+      pendingStopReject = reject;
       recorder.addEventListener('stop', () => {
         if (settled) {
           return;
         }
         settled = true;
+        pendingStopReject = null;
+        detachSignalAbort();
         const durationMs = Date.now() - startedAt;
         teardownAnalyser();
         stopTracks();
@@ -149,24 +282,27 @@ export async function startVoiceRecording(): Promise<VoiceRecordingSession> {
       recorder.addEventListener('error', () => {
         if (!settled) {
           settled = true;
+          pendingStopReject = null;
+          detachSignalAbort();
           teardownAnalyser();
           stopTracks();
           reject(new Error('voice recording failed'));
         }
       }, { once: true });
-      recorder.stop();
-    }),
-    cancel: () => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      teardownAnalyser();
-      if (recorder.state !== 'inactive') {
+      try {
         recorder.stop();
+      } catch (error) {
+        if (!settled) {
+          settled = true;
+          pendingStopReject = null;
+          detachSignalAbort();
+          teardownAnalyser();
+          stopTracks();
+          reject(error);
+        }
       }
-      stopTracks();
-    },
+    }),
+    cancel,
   };
 }
 
