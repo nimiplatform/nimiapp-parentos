@@ -2,7 +2,7 @@
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NimiAppScope, NimiAppWebView } from '@nimiplatform/app-shell';
+import type { NimiAppScope, NimiAppView } from '@nimiplatform/app-shell';
 import { TestNavigation } from '../../testing/navigation.js';
 import { useAppStore } from '../../app-shell/app-store.js';
 import { bindDesktopSessionInvalidation } from '../../infra/desktop-session-invalidation.js';
@@ -529,7 +529,7 @@ describe('JournalPage voice recording session invalidation (P1-03)', () => {
     const scopeController = new AbortController();
     const initialScope = makeScope(scopeController, 'connection-1');
     shell.scope = initialScope;
-    const webView: NimiAppWebView = { viewKey: 'web-1-1', scope: initialScope };
+    const webView: NimiAppView = { viewKey: 'web-1-1', scope: initialScope };
 
     const { stream, tracks } = createFakeStream(2);
     getUserMediaMock.mockResolvedValueOnce(stream);
@@ -710,7 +710,7 @@ describe('JournalPage voice recording session invalidation (P1-03)', () => {
     const initialScope = makeScope(scopeController, 'connection-1');
     shellState.mounted = true;
     shell.scope = initialScope;
-    const webView: NimiAppWebView = { viewKey: 'web-1-1', scope: initialScope };
+    const webView: NimiAppView = { viewKey: 'web-1-1', scope: initialScope };
 
     let resolveMic!: (stream: MediaStream) => void;
     getUserMediaMock.mockImplementationOnce(
@@ -757,7 +757,7 @@ describe('JournalPage voice recording session invalidation (P1-03)', () => {
     const initialScope = makeScope(scopeController, 'connection-1');
     shellState.mounted = true;
     shell.scope = initialScope;
-    const webView: NimiAppWebView = { viewKey: 'web-1-1', scope: initialScope };
+    const webView: NimiAppView = { viewKey: 'web-1-1', scope: initialScope };
 
     let resolveMic!: (stream: MediaStream) => void;
     getUserMediaMock.mockImplementationOnce(

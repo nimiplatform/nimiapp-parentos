@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import {
   waitForNimiShell,
   type NimiAppSessionSnapshot,
-  type NimiAppWebView,
+  type NimiAppView,
   type NimiShellElement,
 } from '@nimiplatform/app-shell';
 import { WebTheme } from './app-shell/web-theme.js';
@@ -15,8 +15,10 @@ import { installParentosGlobalErrorLogging } from './infra/telemetry/renderer-lo
 import { ParentOSWebView } from './infra/web-workspace.js';
 import './styles.css';
 
-function deriveWebView(snapshot: NimiAppSessionSnapshot): NimiAppWebView | null {
-  return snapshot.identity.status === 'signed-in' && !snapshot.pendingRevocation ? snapshot.webView : null;
+function deriveWebView(snapshot: NimiAppSessionSnapshot, boundViewKey: string | undefined): NimiAppView | null {
+  const { revoked, view } = snapshot;
+  if (revoked || !view || view.scope?.signal.aborted) return null;
+  return view.scope || view.viewKey === boundViewKey ? view : null;
 }
 
 function ParentOSWebShellRoot({
@@ -24,7 +26,7 @@ function ParentOSWebShellRoot({
 }: {
   readonly webStorage: ReturnType<typeof createParentOSWebStorageController>;
 }) {
-  const [webView, setWebView] = useState<NimiAppWebView | null>(null);
+  const [webView, setWebView] = useState<NimiAppView | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,7 +37,7 @@ function ParentOSWebShellRoot({
     const syncFromShell = (shell: NimiShellElement) => {
       if (controller.signal.aborted) return;
       const snapshot = shell.snapshot;
-      const view = deriveWebView(snapshot);
+      const view = deriveWebView(snapshot, boundViewKey);
       const scope = view?.scope;
       if (boundViewKey !== view?.viewKey) {
         resetParentOSBootstrapState();

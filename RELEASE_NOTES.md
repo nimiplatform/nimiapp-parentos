@@ -1,3 +1,8 @@
+## 0.1.14
+
+- Keep the current journal draft visible during a brief Web disconnection. Changing accounts or losing access closes the family workspace.
+- End a voice recording when the session is invalidated, including while waiting for microphone access.
+
 ## 0.1.13
 
 - Use the Nimi button beside the journal to set up writing and speech models. Changing a selection keeps the family record you are editing in view.
